@@ -29,6 +29,8 @@ Full guide: [COMMIT_GUIDE.md](COMMIT_GUIDE.md)
 
 | When | Who | Type | Module | Note | Source |
 |------|-----|------|--------|------|--------|
+| 2026-12-02 02:34 | Lasitha Ransara | `chore` | `repo` | Merge pull request #24 from LasithaR01/bugfix | git `338ce42` |
+| 2026-12-02 02:33 | Lasitha Ransara | `feat` | `util` | Add Money utility class for handling monetary values | git `3ed6312` |
 | 2026-11-26 23:10 | Lasitha Ransara | `chore` | `repo` | Merge pull request #23 from LasithaR01/bugfix | git `cefc810` |
 | 2026-11-26 23:09 | Lasitha Ransara | `feat` | `ui` | Add NonNegativeNumberFilter to prevent negative input in quantity fields | git `4cae0d9` |
 | 2026-11-23 03:43 | Lasitha Ransara | `chore` | `repo` | Merge pull request #22 from LasithaR01/addmodule | git `79b78ab` |
