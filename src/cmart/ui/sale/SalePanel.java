@@ -24,6 +24,7 @@ import cmart.service.CustomerService;
 import cmart.service.ProductService;
 import cmart.service.SaleService;
 import cmart.service.SettingService;
+import cmart.util.Money;
 
 import java.awt.BorderLayout;
 import java.awt.FlowLayout;
@@ -120,7 +121,7 @@ public class SalePanel extends javax.swing.JPanel {
                 return;
             }
             double price = Double.parseDouble(u_price.getText().trim());
-            tot_price.setText(String.valueOf(qt * price));
+            tot_price.setText(Money.format(qt * price));
         } catch (NumberFormatException e) {
             tot_price.setText("0.00");
         }
@@ -132,17 +133,18 @@ public class SalePanel extends javax.swing.JPanel {
     for (int i = 0; i < numofrow; i++) {
         subtotal += Double.valueOf(jTable1.getValueAt(i, 5).toString());
     }
-    double discount = computeDiscount(subtotal);
-    double afterDiscount = Math.max(0, subtotal - discount);
-    lastTaxAmount = computeTax(afterDiscount);
-    double net = afterDiscount + lastTaxAmount;
+    subtotal = Money.round(subtotal);
+    double discount = Money.round(computeDiscount(subtotal));
+    double afterDiscount = Money.round(Math.max(0, subtotal - discount));
+    lastTaxAmount = Money.round(computeTax(afterDiscount));
+    double net = Money.round(afterDiscount + lastTaxAmount);
     if (subtotalLabel != null) {
-        subtotalLabel.setText(String.valueOf(subtotal));
+        subtotalLabel.setText(Money.format(subtotal));
     }
     if (taxLabel != null) {
-        taxLabel.setText(String.valueOf(lastTaxAmount));
+        taxLabel.setText(Money.format(lastTaxAmount));
     }
-    bill_tot.setText(Double.toString(net));
+    bill_tot.setText(Money.format(net));
 
     double totals = 0;
     for (int i = 0; i < numofrow; i++) {
@@ -218,9 +220,9 @@ public class SalePanel extends javax.swing.JPanel {
              balance.setText("0.00");
              return;
          }
-         Double paid = Double.valueOf(paidText);
-         Double tot = Double.valueOf(bill_tot.getText());
-         balance.setText(String.valueOf(paid - tot));
+         double paid = Double.parseDouble(paidText);
+         double tot = Double.parseDouble(bill_tot.getText());
+         balance.setText(Money.format(paid - tot));
      } catch (NumberFormatException e) {
          balance.setText("0.00");
      }
@@ -901,13 +903,22 @@ public class SalePanel extends javax.swing.JPanel {
             JOptionPane.showMessageDialog(this, "Bill total is invalid.");
             return;
         }
+        paidAmt = Money.round(paidAmt);
+        billTotal = Money.round(billTotal);
+        if (paidAmt < billTotal) {
+            JOptionPane.showMessageDialog(this,
+                    "Paid amount (" + Money.format(paidAmt) + ") is less than bill total ("
+                            + Money.format(billTotal) + ").");
+            paid_amt.requestFocus();
+            return;
+        }
 
         List<CartItem> lines = currentCartLines();
         double subtotal = 0;
         for (CartItem line : lines) {
             subtotal += Double.parseDouble(line.getTotalPrice());
         }
-        double discountAmt = computeDiscount(subtotal);
+        double discountAmt = Money.round(computeDiscount(subtotal));
         PayMethod payMethod = payMethodBox == null
                 ? PayMethod.CASH
                 : (PayMethod) payMethodBox.getSelectedItem();
@@ -915,11 +926,11 @@ public class SalePanel extends javax.swing.JPanel {
         SaleCheckoutRequest request = new SaleCheckoutRequest(
                 cus_id,
                 com_cus.getSelectedItem().toString(),
-                paidAmt,
-                billTotal,
+                Money.round(paidAmt),
+                Money.round(billTotal),
                 totalQty,
                 discountAmt,
-                lastTaxAmount,
+                Money.round(lastTaxAmount),
                 payMethod,
                 lines);
 

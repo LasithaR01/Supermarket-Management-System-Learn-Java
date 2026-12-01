@@ -5,6 +5,7 @@ import cmart.dao.ReturnDao;
 import cmart.model.Product;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.Money;
 import cmart.util.Validation;
 import java.sql.SQLException;
 import java.util.List;
@@ -42,12 +43,12 @@ public class ReturnService {
         } catch (NumberFormatException e) {
             unit = 0;
         }
-        double refund = unit * qty;
+        double refund = Money.round(unit * qty);
         restock(barcode, qty);
 
         String by = SessionContext.currentUser() == null ? "" : SessionContext.currentUser().getUsername();
         returnDao.insert(inid.trim(), barcode, product.getName(), String.valueOf(qty),
-                String.valueOf(refund), reason == null ? "" : reason.trim(), by);
+                Money.format(refund), reason == null ? "" : reason.trim(), by);
         new AuditService().record(AuditService.REFUND, by,
                 "Invoice " + inid.trim() + " barcode " + barcode + " qty " + qty + " amount " + refund);
     }
