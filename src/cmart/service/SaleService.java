@@ -11,6 +11,7 @@ import cmart.model.Sale;
 import cmart.model.SaleCheckoutRequest;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.Money;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
@@ -93,6 +94,17 @@ public class SaleService {
             throw new IllegalArgumentException("Select a customer.");
         }
 
+        double paid = Money.round(request.getPaidAmount());
+        double billTotal = Money.round(request.getBillTotal());
+        if (paid < 0) {
+            throw new IllegalArgumentException("Paid amount can't be negative.");
+        }
+        if (paid < billTotal) {
+            throw new IllegalArgumentException(
+                    "Paid amount (" + Money.format(paid) + ") is less than bill total ("
+                            + Money.format(billTotal) + ").");
+        }
+
         validateCartStock(request.getLines());
 
         String invoiceId = saleDao.allocateInvoiceNumber();
@@ -120,18 +132,20 @@ public class SaleService {
             throw new IllegalArgumentException("Discount cannot exceed bill subtotal.");
         }
 
-        double balance = request.getPaidAmount() - request.getBillTotal();
+        double balance = Money.round(paid - billTotal);
+        double discount = Money.round(request.getDiscountAmount());
+        double tax = Money.round(request.getTaxAmount());
         Sale sale = new Sale();
         sale.setInvoiceId(invoiceId);
         sale.setCustomerId(request.getCustomerId());
         sale.setCustomerName(request.getCustomerName());
         sale.setTotalQty(trimQty(request.getTotalQty()));
-        sale.setTotalBill(String.valueOf(request.getBillTotal()));
-        sale.setStatus(paymentStatus(request.getBillTotal(), request.getPaidAmount()));
-        sale.setBalance(String.valueOf(balance));
-        sale.setDiscountAmount(String.valueOf(request.getDiscountAmount()));
+        sale.setTotalBill(Money.format(billTotal));
+        sale.setStatus(paymentStatus(billTotal, paid));
+        sale.setBalance(Money.format(balance));
+        sale.setDiscountAmount(Money.format(discount));
         sale.setPayMethod(request.getPayMethod().name());
-        sale.setTaxAmount(String.valueOf(request.getTaxAmount()));
+        sale.setTaxAmount(Money.format(tax));
         saleDao.insertSale(sale);
 
         if (request.getDiscountAmount() > 0) {
