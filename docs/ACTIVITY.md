@@ -29,26 +29,54 @@ Full guide: [COMMIT_GUIDE.md](COMMIT_GUIDE.md)
 
 | When | Who | Type | Module | Note | Source |
 |------|-----|------|--------|------|--------|
+| 2026-12-02 22:55 | Lasitha Ransara | `chore` | `repo` | Merge pull request #29 from LasithaR01/feat/qa-report-retention | git `a66261f` |
+| 2026-12-02 22:54 | Lasitha Ransara | `chore` | `ci` | Auto-delete docs/qa-reports md/json older than 1 day | seed |
+| 2026-12-02 22:54 | Lasitha Ransara | `chore` | `qa` | auto-delete QA report md/json older than 1 day | git `4d56843` |
+| 2026-12-02 22:51 | Lasitha Ransara | `chore` | `repo` | Merge pull request #28 from LasithaR01/fix/activity-never-fail | git `c9eb43e` |
+| 2026-12-02 22:50 | Lasitha Ransara | `fix` | `ci` | Activity log: never fail workflow when push/PR publish is blocked | seed |
+| 2026-12-02 22:50 | Lasitha Ransara | `fix` | `ci` | never fail Update activity log when push/PR is blocked | git `b79dbad` |
+| 2026-12-02 22:48 | Lasitha Ransara | `chore` | `repo` | Merge pull request #27 from LasithaR01/fix/activity-log-workflow | git `fc06d37` |
+| 2026-12-02 22:47 | Lasitha Ransara | `fix` | `ci` | Activity log: publish via chore PR when main push is blocked | seed |
+| 2026-12-02 22:47 | Lasitha Ransara | `fix` | `ci` | publish ACTIVITY.md via PR when main push is blocked | git `c7c09c3` |
+| 2026-12-02 22:44 | Lasitha Ransara | `chore` | `repo` | Merge pull request #26 from LasithaR01/integration | git `a758811` |
+| 2026-12-02 22:43 | Lasitha Ransara | `chore` | `repo` | Merge branch 'integration' of https://github.com/LasithaR01/Supermarket-Management-System-Learn-Java into integration | git `0e4bf0f` |
+| 2026-12-02 22:40 | Lasitha Ransara | `chore` | `repo` | Merge pull request #25 from LasithaR01/integration | git `5b41600` |
+| 2026-12-02 22:39 | Lasitha Ransara | `fix` | `ci` | Broaden QA Agent triggers so Actions runs on PR/integration | seed |
+| 2026-12-02 22:39 | Lasitha Ransara | `fix` | `qa` | broaden QA Agent workflow triggers so Actions runs | git `69a4666` |
+| 2026-12-02 22:29 | Lasitha Ransara | `feat` | `ci` | QA Eng Agent — PR gate, JUnit, docs/qa-reports, merge blocker | seed |
+| 2026-12-02 22:29 | Lasitha Ransara | `feat` | `qa` | Implement QA Eng Agent with reporting and validation for PRs | git `9d4bb68` |
+| 2026-12-02 17:11 | github-actions[bot] | `docs` | `qa` | QA Agent report for PR #25 | git `248f7c0` |
+| 2026-12-02 02:34 | Lasitha Ransara | `fix` | `sales` | Reject checkout when paid amount is less than bill total | seed |
 | 2026-12-02 02:34 | Lasitha Ransara | `chore` | `repo` | Merge pull request #24 from LasithaR01/bugfix | git `338ce42` |
+| 2026-12-02 02:33 | Lasitha Ransara | `fix` | `sales` | Money.round/format — stop Balance float noise (e.g. 2.71999 → 2.72) | seed |
 | 2026-12-02 02:33 | Lasitha Ransara | `feat` | `util` | Add Money utility class for handling monetary values | git `3ed6312` |
 | 2026-11-26 23:10 | Lasitha Ransara | `chore` | `repo` | Merge pull request #23 from LasithaR01/bugfix | git `cefc810` |
+| 2026-11-26 23:09 | Lasitha Ransara | `fix` | `sales` | Block negative Qty on till (NonNegativeNumberFilter) — TC3 | seed |
 | 2026-11-26 23:09 | Lasitha Ransara | `feat` | `ui` | Add NonNegativeNumberFilter to prevent negative input in quantity fields | git `4cae0d9` |
 | 2026-11-23 03:43 | Lasitha Ransara | `chore` | `repo` | Merge pull request #22 from LasithaR01/addmodule | git `79b78ab` |
+| 2026-11-23 03:42 | Lasitha Ransara | `docs` | `docs` | GitHub achievements / badge-friendly commit + PR guidelines | seed |
 | 2026-11-23 03:42 | Lasitha Ransara | `feat` | `github` | Add guidelines for achieving GitHub profile badges through structured commits and PRs | git `94c7241` |
 | 2026-11-23 03:23 | Lasitha Ransara | `docs` | `docs` | Update README.md | git `804547e` |
 | 2026-11-23 03:10 | Lasitha Ransara | `chore` | `repo` | Merge pull request #21 from LasithaR01/addmodule | git `48ca5e7` |
+| 2026-11-23 02:59 | Lasitha Ransara | `feat` | `security` | Enhance Super Admin ACL / access control | seed |
 | 2026-11-23 02:59 | Lasitha Ransara | `feat` | `security` | Enhance Super Admin features and access control | git `1a27868` |
+| 2026-11-23 02:25 | Lasitha Ransara | `feat` | `admin` | Super Admin system monitor features | seed |
 | 2026-11-23 02:25 | Lasitha Ransara | `feat` | `systemmonitor` | Add Super Admin monitoring features | git `b21674b` |
+| 2026-11-23 02:02 | Lasitha Ransara | `feat` | `auth` | Audit logging and password management features | seed |
 | 2026-11-23 02:02 | Lasitha Ransara | `chore` | `repo` | Merge pull request #20 from LasithaR01/feature | git `5e9ec76` |
 | 2026-11-23 02:02 | Lasitha Ransara | `feat` | `audit` | Implement audit logging and password management features | git `4312f21` |
 | 2026-11-23 00:33 | Lasitha Ransara | `chore` | `repo` | Merge pull request #19 from LasithaR01/bugfix | git `878ef86` |
+| 2026-11-23 00:29 | Lasitha Ransara | `feat` | `db` | POS SQL dump + SaleCheckoutRequest model | seed |
 | 2026-11-23 00:29 | Lasitha Ransara | `feat` | `database` | Add SQL dump for POS system and implement SaleCheckoutRequest model | git `07b9d5f` |
 | 2026-11-22 23:54 | Lasitha Ransara | `chore` | `repo` | Merge pull request #18 from LasithaR01/addmodule | git `4b07ec2` |
 | 2026-11-22 23:51 | Lasitha Ransara | `chore` | `repo` | Merge main into addmodule; resolve MODULES and CHANGELOG conflicts. | git `b76113d` |
+| 2026-11-22 23:48 | Lasitha Ransara | `docs` | `docs` | MODULES.md full build checklist + CHANGELOG refresh | seed |
 | 2026-11-22 23:48 | Lasitha Ransara | `docs` | `general` | Revise MODULES.md into a comprehensive build checklist and update CHANGELOG.md with recent enhancements | git `1626b41` |
 | 2026-11-22 16:58 | Lasitha Ransara | `chore` | `repo` | Merge pull request #17 from LasithaR01/feature | git `ff1d012` |
+| 2026-11-22 16:57 | Lasitha Ransara | `feat` | `db` | Security/settings tables + user/settings DAOs | seed |
 | 2026-11-22 16:57 | Lasitha Ransara | `feat` | `database` | Add security and settings tables, and implement DAOs for user and settings management | git `07fd1e2` |
 | 2026-11-22 03:06 | Lasitha Ransara | `chore` | `repo` | Merge pull request #16 from LasithaR01/feature | git `fd2193a` |
+| 2026-11-22 03:05 | Lasitha Ransara | `feat` | `product` | Product retrieval helpers and stock management methods | seed |
 | 2026-11-22 03:05 | Lasitha Ransara | `feat` | `product` | Add methods for product retrieval and stock management | git `e9d810c` |
 | 2026-11-22 02:12 | Lasitha Ransara | `chore` | `repo` | Merge pull request #15 from LasithaR01/feature | git `667591b` |
 | 2026-11-22 02:12 | Lasitha Ransara | `chore` | `general` | merge: resolve ACTIVITY.md conflict with regenerated timeline | git `3bfc7a9` |
