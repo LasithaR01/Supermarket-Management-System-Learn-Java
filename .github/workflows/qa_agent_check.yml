@@ -1,16 +1,28 @@
 name: QA Agent Check
 
+# Runs on PRs into main/master. Also allows manual run + push on integration
+# so a brand-new workflow is visible in Actions even before first merge.
 on:
   pull_request:
     branches:
       - main
       - master
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+  push:
+    branches:
+      - integration
+    paths:
+      - ".github/workflows/qa_agent_check.yml"
+      - ".github/agents/**"
+      - "scripts/qa_agent.py"
+      - "test/**"
+      - "src/**"
 
 permissions:
   contents: write
   pull-requests: write
   checks: write
+  actions: read
 
 concurrency:
   group: qa-agent-${{ github.event.pull_request.number || github.ref }}
@@ -20,14 +32,13 @@ jobs:
   qa-agent:
     name: QA Agent Check
     runs-on: ubuntu-latest
-    if: github.event.pull_request.draft == false
 
     steps:
-      - name: Checkout PR
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -43,21 +54,22 @@ jobs:
       - name: Run QA Eng Agent
         id: qa
         env:
-          QA_BASE_REF: ${{ github.base_ref }}
-          QA_PR_NUMBER: ${{ github.event.pull_request.number }}
-          QA_PR_TITLE: ${{ github.event.pull_request.title }}
-          QA_HEAD_REF: ${{ github.head_ref }}
-          QA_COMMIT: ${{ github.event.pull_request.head.sha }}
+          QA_BASE_REF: ${{ github.base_ref || 'main' }}
+          QA_PR_NUMBER: ${{ github.event.pull_request.number || '0' }}
+          QA_PR_TITLE: ${{ github.event.pull_request.title || github.event.head_commit.message || 'push' }}
+          QA_HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          QA_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set +e
           python scripts/qa_agent.py --repo .
           code=$?
           set -e
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          # Keep step green so later steps can comment/upload; final step enforces verdict.
           exit 0
 
       - name: Commit QA report to PR branch
-        if: always()
+        if: github.event_name == 'pull_request' && always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -67,11 +79,10 @@ jobs:
             exit 0
           fi
           git commit -m "docs(qa): QA Agent report for PR #${{ github.event.pull_request.number }}"
-          # Best-effort: fork PRs / protected branches may reject this push.
           git push origin "HEAD:${{ github.head_ref }}" || echo "Report push skipped; artifact + PR comment still available"
 
       - name: Comment on PR
-        if: always()
+        if: github.event_name == 'pull_request' && always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -86,7 +97,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: qa-agent-report-pr-${{ github.event.pull_request.number }}
+          name: qa-agent-report-${{ github.event.pull_request.number || github.run_id }}
           path: |
             docs/qa-reports/
             build/qa-test-reports/
@@ -100,4 +111,5 @@ jobs:
             exit 0
           fi
           echo "QA Agent FAIL — merge should stay blocked"
+          echo "verdict='${{ steps.qa.outputs.verdict }}' exit_code='${{ steps.qa.outputs.exit_code }}'"
           exit 1
