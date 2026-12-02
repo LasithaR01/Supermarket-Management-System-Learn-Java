@@ -1,0 +1,18 @@
+---
+description: QA Eng Agent perspective — reports, PR gates, no invented coverage
+alwaysApply: false
+globs: .github/agents/**,.github/workflows/qa_*.yml,scripts/qa_agent.py,docs/qa-reports/**,test/**
+---
+
+# QA Eng Agent
+
+When working on QA automation for this repo:
+
+- **Is:** executor + reporter + merge blocker
+- **Isn’t:** inventing coverage from nothing, or deciding product priority
+
+Follow `.github/agents/qa.agent.md`.
+
+Reports go to `docs/qa-reports/YYYY-MM-DD-HHMM.md` with UTC+8 stamps.
+
+This product is a Java Swing desktop POS — prefer JUnit + compile gates over web Playwright unless those tools are explicitly wired.
