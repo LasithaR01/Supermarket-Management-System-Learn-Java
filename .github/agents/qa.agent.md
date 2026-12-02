@@ -132,16 +132,20 @@ On **PASS**, still write a short report (verdict PASS, empty error table, next s
 
 Comment with one of:
 
-- `❌ QA Agent Alert: Checks failed. See docs/qa-reports/<file>.md`
-- `✅ QA Agent: Checks passed. See docs/qa-reports/<file>.md`
+- `❌ QA Agent Alert: Checks failed. …`
+- `✅ QA Agent: Checks passed. …`
 
 Include a short bullet list of High/Medium items when failing.
 
-## Merge blocking
+**Do not commit/push report files back onto the PR branch** — that retriggers the PR, wastes time, and forces repeated “Approve workflows to run”. Attach reports as workflow artifacts + PR comment only.
+
+## Merge blocking + auto-merge
 
 Rely on GitHub **branch protection** requiring status check:
 
 `QA Agent Check`
+
+On **PASS**, the workflow enables **auto-merge** (squash) so a green report merges to `main` without waiting for a manual Merge click. Repo setting **Allow auto-merge** must be on.
 
 Do not weaken this agent to soft-warn only.
 
