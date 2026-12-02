@@ -37,5 +37,24 @@
   {"when": "2026-11-22 01:00", "who": "Lasitha Ransara", "type": "fix", "module": "ui", "note": "Sync Design = Run for all screens (Products, Sales, Invoices, Reports, Customers, Suppliers, Employees)"},
   {"when": "2026-11-22 01:12", "who": "Lasitha Ransara", "type": "refactor", "module": "ui", "note": "Unify UI layout and enhance styling across customer, employee, and invoice panels"},
   {"when": "2026-11-22 01:54", "who": "Lasitha Ransara", "type": "docs", "module": "docs", "note": "Add team ACTIVITY log + GitHub Action auto-update on push (dev/QA timeline)"},
-  {"when": "2026-11-22 02:03", "who": "Lasitha Ransara", "type": "ci", "module": "ci", "note": "Auto-delete GitHub Actions runs older than 2 days (keep Actions tab clean)"}
+  {"when": "2026-11-22 02:03", "who": "Lasitha Ransara", "type": "ci", "module": "ci", "note": "Auto-delete GitHub Actions runs older than 2 days (keep Actions tab clean)"},
+
+  {"when": "2026-11-22 03:05", "who": "Lasitha Ransara", "type": "feat", "module": "product", "note": "Product retrieval helpers and stock management methods"},
+  {"when": "2026-11-22 16:57", "who": "Lasitha Ransara", "type": "feat", "module": "db", "note": "Security/settings tables + user/settings DAOs"},
+  {"when": "2026-11-22 23:48", "who": "Lasitha Ransara", "type": "docs", "module": "docs", "note": "MODULES.md full build checklist + CHANGELOG refresh"},
+  {"when": "2026-11-23 00:29", "who": "Lasitha Ransara", "type": "feat", "module": "db", "note": "POS SQL dump + SaleCheckoutRequest model"},
+  {"when": "2026-11-23 02:02", "who": "Lasitha Ransara", "type": "feat", "module": "auth", "note": "Audit logging and password management features"},
+  {"when": "2026-11-23 02:25", "who": "Lasitha Ransara", "type": "feat", "module": "admin", "note": "Super Admin system monitor features"},
+  {"when": "2026-11-23 02:59", "who": "Lasitha Ransara", "type": "feat", "module": "security", "note": "Enhance Super Admin ACL / access control"},
+  {"when": "2026-11-23 03:42", "who": "Lasitha Ransara", "type": "docs", "module": "docs", "note": "GitHub achievements / badge-friendly commit + PR guidelines"},
+
+  {"when": "2026-11-26 23:09", "who": "Lasitha Ransara", "type": "fix", "module": "sales", "note": "Block negative Qty on till (NonNegativeNumberFilter) — TC3"},
+  {"when": "2026-12-02 02:33", "who": "Lasitha Ransara", "type": "fix", "module": "sales", "note": "Money.round/format — stop Balance float noise (e.g. 2.71999 → 2.72)"},
+  {"when": "2026-12-02 02:34", "who": "Lasitha Ransara", "type": "fix", "module": "sales", "note": "Reject checkout when paid amount is less than bill total"},
+
+  {"when": "2026-12-02 22:29", "who": "Lasitha Ransara", "type": "feat", "module": "ci", "note": "QA Eng Agent — PR gate, JUnit, docs/qa-reports, merge blocker"},
+  {"when": "2026-12-02 22:39", "who": "Lasitha Ransara", "type": "fix", "module": "ci", "note": "Broaden QA Agent triggers so Actions runs on PR/integration"},
+  {"when": "2026-12-02 22:47", "who": "Lasitha Ransara", "type": "fix", "module": "ci", "note": "Activity log: publish via chore PR when main push is blocked"},
+  {"when": "2026-12-02 22:50", "who": "Lasitha Ransara", "type": "fix", "module": "ci", "note": "Activity log: never fail workflow when push/PR publish is blocked"},
+  {"when": "2026-12-02 22:54", "who": "Lasitha Ransara", "type": "chore", "module": "ci", "note": "Auto-delete docs/qa-reports md/json older than 1 day"}
 ]
