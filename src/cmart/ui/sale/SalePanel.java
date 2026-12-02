@@ -256,17 +256,30 @@ public class SalePanel extends javax.swing.JPanel {
         balance.setText("0.00");
         p_qty.setText("1");
         tot_price.setText("0.00");
+        lastTaxAmount = 0;
         if (discountField != null) {
             discountField.setText("0");
         }
         if (barcodeField != null) {
             barcodeField.setText("");
-            barcodeField.requestFocusInWindow();
+        }
+        if (productSearchField != null) {
+            productSearchField.setText("");
         }
         if (subtotalLabel != null) {
             subtotalLabel.setText("0.00");
         }
+        if (taxLabel != null) {
+            taxLabel.setText("0.00");
+        }
         refreshInvoicePreview();
+        cart_total();
+        tot();
+        if (barcodeField != null) {
+            barcodeField.requestFocusInWindow();
+        } else {
+            p_qty.requestFocusInWindow();
+        }
     }
 
     private void installTillExtras() {
@@ -936,15 +949,21 @@ public class SalePanel extends javax.swing.JPanel {
 
         try {
             String inv_id = saleService.completeSale(request);
-            inid.setText(inv_id);
-            JOptionPane.showMessageDialog(this, "Sale saved. Invoice " + inv_id);
-
-            HashMap para = new HashMap();
-            para.put("inv_id", inv_id);
-            ReportView r = new ReportView(ReportPaths.jasper("print.jasper"), para);
-            r.setVisible(true);
-
+            // Clear immediately after a successful save so the till resets even if
+            // the receipt viewer is slow, missing, or throws.
             clearCartAfterPay();
+            JOptionPane.showMessageDialog(this, "Sale saved. Invoice " + inv_id);
+            try {
+                HashMap para = new HashMap();
+                para.put("inv_id", inv_id);
+                ReportView r = new ReportView(ReportPaths.jasper("print.jasper"), para);
+                r.setVisible(true);
+            } catch (Exception printError) {
+                System.out.println(printError);
+                JOptionPane.showMessageDialog(
+                        this,
+                        "Sale saved as invoice " + inv_id + ", but the receipt could not open.");
+            }
         } catch (IllegalArgumentException e) {
             JOptionPane.showMessageDialog(this, e.getMessage());
         } catch (SecurityException e) {
@@ -952,9 +971,6 @@ public class SalePanel extends javax.swing.JPanel {
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Could not complete sale: " + e.getMessage());
             refreshInvoicePreview();
-        } catch (Exception e) {
-            System.out.println(e);
-            clearCartAfterPay();
         }
     }//GEN-LAST:event_jButton4ActionPerformed
 
