@@ -1,0 +1,77 @@
+name: Cleanup QA reports
+
+# Deletes docs/qa-reports/*.md and *.json older than 1 day (UTC+8).
+# Keeps README.md and .gitkeep.
+on:
+  schedule:
+    # 16:00 UTC = 00:00 next day UTC+8
+    - cron: "0 16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: cleanup-qa-reports
+  cancel-in-progress: true
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Delete reports older than 1 day
+        run: python scripts/cleanup_qa_reports.py --repo .
+
+      - name: Commit and publish cleanup
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A docs/qa-reports
+          if git diff --staged --quiet; then
+            echo "No old QA reports to remove"
+            exit 0
+          fi
+
+          git commit -m "docs(qa): remove QA reports older than 1 day"
+
+          if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+            echo "Pushed cleanup to ${GITHUB_REF_NAME}"
+            exit 0
+          fi
+
+          echo "Direct push blocked; publishing via chore/qa-reports-cleanup PR."
+          BRANCH="chore/qa-reports-cleanup"
+          git branch -f "$BRANCH" || true
+          if ! git push -u origin "HEAD:refs/heads/${BRANCH}" --force; then
+            echo "WARN: could not push cleanup branch"
+            exit 0
+          fi
+
+          NUM="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base "${GITHUB_REF_NAME}" --head "${BRANCH}" --state open --json number --jq '.[0].number // empty' || true)"
+          if [ -n "${NUM}" ]; then
+            echo "Updated existing cleanup PR #${NUM}"
+            gh pr comment "${NUM}" --body "Refreshed QA report cleanup." || true
+          else
+            gh pr create \
+              --repo "${GITHUB_REPOSITORY}" \
+              --base "${GITHUB_REF_NAME}" \
+              --head "${BRANCH}" \
+              --title "docs(qa): remove QA reports older than 1 day" \
+              --body "Scheduled cleanup of \`docs/qa-reports\` Markdown/JSON files older than 1 day (UTC+8). Keeps README.md and .gitkeep." \
+              || echo "WARN: gh pr create failed"
+          fi
+          exit 0
