@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 concurrency:
   group: activity-log-${{ github.ref }}
@@ -35,8 +36,11 @@ jobs:
       - name: Generate ACTIVITY.md
         run: python scripts/generate_activity.py
 
-      - name: Commit and push if changed
+      - name: Commit and publish ACTIVITY.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/ACTIVITY.md
@@ -44,5 +48,38 @@ jobs:
             echo "ACTIVITY.md unchanged"
             exit 0
           fi
+
           git commit -m "docs(activity): auto-update team activity log"
-          git push
+
+          # 1) Prefer direct push to the default branch (works if bot can bypass protection).
+          if git push origin "HEAD:${{ github.ref_name }}"; then
+            echo "Pushed ACTIVITY.md directly to ${{ github.ref_name }}"
+            exit 0
+          fi
+
+          echo "Direct push blocked (likely branch protection). Opening/updating a PR instead."
+
+          # 2) Fallback: fixed branch + PR so ACTIVITY.md still lands under require-PR rules.
+          BRANCH="chore/activity-log"
+          git branch -f "$BRANCH"
+          git push -u origin "$BRANCH" --force
+
+          EXISTING="$(gh pr list --base "${{ github.ref_name }}" --head "$BRANCH" --state open --json number --jq '.[0].number')"
+          if [ -n "$EXISTING" ]; then
+            echo "Updated existing activity PR #$EXISTING"
+            gh pr comment "$EXISTING" --body "Refreshed ACTIVITY.md after latest push to \`${{ github.ref_name }}\`."
+          else
+            gh pr create \
+              --base "${{ github.ref_name }}" \
+              --head "$BRANCH" \
+              --title "docs(activity): auto-update team activity log" \
+              --body "$(cat <<'EOF'
+Automated refresh of `docs/ACTIVITY.md` after a merge to the default branch.
+
+Branch protection blocks the bot from pushing directly to `main`, so this PR is the supported path.
+EOF
+)"
+          fi
+
+          # Do not fail the workflow: ACTIVITY update is published via PR.
+          exit 0
