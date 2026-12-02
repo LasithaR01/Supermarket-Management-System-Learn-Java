@@ -19,7 +19,10 @@ jobs:
   activity:
     runs-on: ubuntu-latest
     # Avoid infinite loop when the bot commits ACTIVITY.md
-    if: github.actor != 'github-actions[bot]' && !contains(github.event.head_commit.message, 'docs(activity):')
+    if: >
+      github.actor != 'github-actions[bot]'
+      && (github.event_name != 'push'
+          || !contains(github.event.head_commit.message, 'docs(activity):'))
 
     steps:
       - name: Checkout
@@ -40,7 +43,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/ACTIVITY.md
@@ -51,35 +53,42 @@ jobs:
 
           git commit -m "docs(activity): auto-update team activity log"
 
-          # 1) Prefer direct push to the default branch (works if bot can bypass protection).
-          if git push origin "HEAD:${{ github.ref_name }}"; then
-            echo "Pushed ACTIVITY.md directly to ${{ github.ref_name }}"
+          # Prefer direct push (works if Actions can bypass branch protection).
+          if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+            echo "Pushed ACTIVITY.md directly to ${GITHUB_REF_NAME}"
             exit 0
           fi
 
-          echo "Direct push blocked (likely branch protection). Opening/updating a PR instead."
+          echo "Direct push blocked (branch protection). Publishing via chore/activity-log PR."
 
-          # 2) Fallback: fixed branch + PR so ACTIVITY.md still lands under require-PR rules.
           BRANCH="chore/activity-log"
-          git branch -f "$BRANCH"
-          git push -u origin "$BRANCH" --force
-
-          EXISTING="$(gh pr list --base "${{ github.ref_name }}" --head "$BRANCH" --state open --json number --jq '.[0].number')"
-          if [ -n "$EXISTING" ]; then
-            echo "Updated existing activity PR #$EXISTING"
-            gh pr comment "$EXISTING" --body "Refreshed ACTIVITY.md after latest push to \`${{ github.ref_name }}\`."
-          else
-            gh pr create \
-              --base "${{ github.ref_name }}" \
-              --head "$BRANCH" \
-              --title "docs(activity): auto-update team activity log" \
-              --body "$(cat <<'EOF'
-Automated refresh of `docs/ACTIVITY.md` after a merge to the default branch.
-
-Branch protection blocks the bot from pushing directly to `main`, so this PR is the supported path.
-EOF
-)"
+          git branch -f "$BRANCH" || true
+          if ! git push -u origin "HEAD:refs/heads/${BRANCH}" --force; then
+            echo "WARN: could not push ${BRANCH}. ACTIVITY.md was generated but not published."
+            exit 0
           fi
 
-          # Do not fail the workflow: ACTIVITY update is published via PR.
+          NUM="$(gh pr list --repo "${GITHUB_REPOSITORY}" --base "${GITHUB_REF_NAME}" --head "${BRANCH}" --state open --json number --jq '.[0].number // empty' || true)"
+          if [ -n "${NUM}" ]; then
+            echo "Updated existing activity PR #${NUM}"
+            gh pr comment "${NUM}" --body "Refreshed ACTIVITY.md after latest push to \`${GITHUB_REF_NAME}\`." || true
+          else
+            gh pr create \
+              --repo "${GITHUB_REPOSITORY}" \
+              --base "${GITHUB_REF_NAME}" \
+              --head "${BRANCH}" \
+              --title "docs(activity): auto-update team activity log" \
+              --body "Automated refresh of \`docs/ACTIVITY.md\`. Branch protection blocks a direct push to \`${GITHUB_REF_NAME}\`, so this PR is the supported path." \
+              || echo "WARN: gh pr create failed (PR may already exist)."
+          fi
+
+          # Never fail the merge pipeline for activity-log publish issues.
           exit 0
+
+      - name: Upload ACTIVITY.md artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: activity-md
+          path: docs/ACTIVITY.md
+          if-no-files-found: ignore
