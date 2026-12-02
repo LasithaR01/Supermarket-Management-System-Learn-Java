@@ -460,6 +460,20 @@ def main() -> int:
 
     reports_dir = repo / "docs" / "qa-reports"
     reports_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        scripts_dir = str(Path(__file__).resolve().parent)
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        from cleanup_qa_reports import cleanup as cleanup_qa_reports
+
+        removed = cleanup_qa_reports(reports_dir)
+        if removed:
+            print(
+                f"Removed {len(removed)} QA report(s) older than 1 day.",
+                file=sys.stderr,
+            )
+    except Exception as cleanup_error:
+        print(f"QA report cleanup skipped: {cleanup_error}", file=sys.stderr)
     report_id = next_report_id(reports_dir, day)
 
     changed = git_changed_files(repo, args.base)
