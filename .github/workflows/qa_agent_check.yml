@@ -1,22 +1,15 @@
 name: QA Agent Check
 
-# Runs on PRs into main/master. Also allows manual run + push on integration
-# so a brand-new workflow is visible in Actions even before first merge.
+# Runs once per PR update. Does NOT push report commits back to the PR branch
+# (that caused re-runs + repeated "Approve workflows to run").
+# On PASS: enables auto-merge into main (repo must allow auto-merge).
 on:
   pull_request:
     branches:
       - main
       - master
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
-  push:
-    branches:
-      - integration
-    paths:
-      - ".github/workflows/qa_agent_check.yml"
-      - ".github/agents/**"
-      - "scripts/qa_agent.py"
-      - "test/**"
-      - "src/**"
 
 permissions:
   contents: write
@@ -32,6 +25,7 @@ jobs:
   qa-agent:
     name: QA Agent Check
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
 
     steps:
       - name: Checkout
@@ -65,21 +59,8 @@ jobs:
           code=$?
           set -e
           echo "exit_code=$code" >> "$GITHUB_OUTPUT"
-          # Keep step green so later steps can comment/upload; final step enforces verdict.
+          # Keep this step green so comment/upload/auto-merge can run; final step enforces verdict.
           exit 0
-
-      - name: Commit QA report to PR branch
-        if: github.event_name == 'pull_request' && always()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -f docs/qa-reports || true
-          if git diff --staged --quiet; then
-            echo "No QA report changes to commit"
-            exit 0
-          fi
-          git commit -m "docs(qa): QA Agent report for PR #${{ github.event.pull_request.number }}"
-          git push origin "HEAD:${{ github.head_ref }}" || echo "Report push skipped; artifact + PR comment still available"
 
       - name: Comment on PR
         if: github.event_name == 'pull_request' && always()
@@ -87,11 +68,21 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           COMMENT_PATH="${{ steps.qa.outputs.comment_path }}"
-          if [ -n "$COMMENT_PATH" ] && [ -f "$COMMENT_PATH" ]; then
-            gh pr comment ${{ github.event.pull_request.number }} --body-file "$COMMENT_PATH"
-          else
-            gh pr comment ${{ github.event.pull_request.number }} --body "QA Agent finished. See docs/qa-reports/ for the latest report."
-          fi
+          REPORT_PATH="${{ steps.qa.outputs.report_path }}"
+          {
+            if [ -n "$COMMENT_PATH" ] && [ -f "$COMMENT_PATH" ]; then
+              cat "$COMMENT_PATH"
+            else
+              echo "QA Agent finished."
+            fi
+            echo ""
+            echo "Report artifact: \`${REPORT_PATH:-docs/qa-reports/}\` (also attached to this workflow run)."
+            if [ "${{ steps.qa.outputs.verdict }}" = "PASS" ]; then
+              echo ""
+              echo "Auto-merge will be enabled for this PR (if repo Allow auto-merge is on)."
+            fi
+          } > /tmp/qa-pr-comment.md
+          gh pr comment ${{ github.event.pull_request.number }} --body-file /tmp/qa-pr-comment.md
 
       - name: Upload QA artifacts
         if: always()
@@ -103,6 +94,24 @@ jobs:
             build/qa-test-reports/
           if-no-files-found: ignore
 
+      - name: Auto-merge when QA passes
+        if: >
+          github.event_name == 'pull_request'
+          && steps.qa.outputs.verdict == 'PASS'
+          && steps.qa.outputs.exit_code == '0'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Waits for required checks (including this job) then merges.
+          # Requires: Settings → General → Allow auto-merge
+          if gh pr merge ${{ github.event.pull_request.number }} --auto --squash --delete-branch; then
+            echo "Auto-merge enabled for PR #${{ github.event.pull_request.number }}"
+          else
+            echo "Could not enable auto-merge. Turn on: Settings → General → Allow auto-merge"
+            echo "Then merge manually once QA Agent Check is green."
+            exit 0
+          fi
+
       - name: Fail job when QA verdict is FAIL
         if: always()
         run: |
@@ -110,6 +119,6 @@ jobs:
             echo "QA Agent PASS"
             exit 0
           fi
-          echo "QA Agent FAIL — merge should stay blocked"
+          echo "QA Agent FAIL — merge stays blocked"
           echo "verdict='${{ steps.qa.outputs.verdict }}' exit_code='${{ steps.qa.outputs.exit_code }}'"
           exit 1
