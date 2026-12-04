@@ -14,7 +14,9 @@ public final class SettingKeys {
     public static final String ALLOW_NEGATIVE_STOCK = "stock.allow.negative";
     public static final String STOCK_LOW_THRESHOLD = "stock.low.threshold";
 
-    /** Hashed shop recovery PIN (forgot-password for owner). Managed by AuthService. */
+    /**
+     * Legacy shop-wide recovery PIN keys (unused). Recovery codes now live on {@code app_user}.
+     */
     public static final String RECOVERY_PIN_HASH = "security.recovery.pin.hash";
     public static final String RECOVERY_PIN_SALT = "security.recovery.pin.salt";
 

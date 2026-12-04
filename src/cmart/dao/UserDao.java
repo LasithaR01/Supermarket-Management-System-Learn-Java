@@ -16,7 +16,8 @@ public class UserDao {
 
     private static final String COLS =
             "user_id, username, display_name, password_hash, password_salt, role, active, "
-                    + "must_change_password, failed_login_count, locked_until";
+                    + "must_change_password, failed_login_count, locked_until, "
+                    + "recovery_code_hash, recovery_code_salt, recovery_code_enc";
 
     public int countUsers() throws SQLException {
         String sql = "SELECT COUNT(*) FROM app_user";
@@ -252,6 +253,48 @@ public class UserDao {
         clearLoginFailures(userId);
     }
 
+    public void updateRecoveryCode(int userId, String hash, String salt, String enc) throws SQLException {
+        String sql = "UPDATE app_user SET recovery_code_hash = ?, recovery_code_salt = ?, recovery_code_enc = ? "
+                + "WHERE user_id = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        try {
+            ps = con.prepareStatement(sql);
+            if (hash == null || hash.trim().isEmpty()) {
+                ps.setNull(1, Types.VARCHAR);
+                ps.setNull(2, Types.VARCHAR);
+                ps.setNull(3, Types.VARCHAR);
+            } else {
+                ps.setString(1, hash);
+                ps.setString(2, salt);
+                ps.setString(3, enc);
+            }
+            ps.setInt(4, userId);
+            ps.executeUpdate();
+        } finally {
+            DaoSupport.close(null, ps, con);
+        }
+    }
+
+    public int countWithRecoveryCode() throws SQLException {
+        String sql = "SELECT COUNT(*) FROM app_user WHERE active = 1 "
+                + "AND recovery_code_hash IS NOT NULL AND recovery_code_hash <> '' "
+                + "AND recovery_code_salt IS NOT NULL AND recovery_code_salt <> ''";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+            return 0;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
     private AppUser map(ResultSet rs) throws SQLException {
         AppUser user = new AppUser();
         user.setId(rs.getInt("user_id"));
@@ -275,6 +318,15 @@ public class UserDao {
             user.setLockedUntil(rs.getTimestamp("locked_until"));
         } catch (SQLException e) {
             user.setLockedUntil(null);
+        }
+        try {
+            user.setRecoveryCodeHash(rs.getString("recovery_code_hash"));
+            user.setRecoveryCodeSalt(rs.getString("recovery_code_salt"));
+            user.setRecoveryCodeEnc(rs.getString("recovery_code_enc"));
+        } catch (SQLException e) {
+            user.setRecoveryCodeHash(null);
+            user.setRecoveryCodeSalt(null);
+            user.setRecoveryCodeEnc(null);
         }
         return user;
     }

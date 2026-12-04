@@ -154,7 +154,7 @@ public class DashboardPanel extends JPanel {
         StringBuilder sb = new StringBuilder();
         sb.append("Support checklist\n");
         sb.append(" • Confirm Store Owner can open Users & create staff\n");
-        sb.append(" • Confirm recovery PIN is set in Settings\n");
+        sb.append(" • Confirm each account set a recovery code in Settings\n");
         sb.append(" • Prefer Owner login for daily shop work — not Super Admin\n");
         sb.append("\nBusiness snapshot\n");
         sb.append("Recent paid sales: ").append(dashboardService.recentSalesTotal()).append('\n');

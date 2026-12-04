@@ -6,7 +6,7 @@ import cmart.dao.UserDao;
 import cmart.model.AppUser;
 import cmart.security.PasswordHasher;
 import cmart.security.PasswordPolicy;
-import cmart.security.Permission;
+import cmart.security.RecoveryCodeCipher;
 import cmart.security.Role;
 import cmart.security.SessionContext;
 import cmart.util.Validation;
@@ -14,7 +14,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 
 /**
- * Authentication, bootstrap accounts, lockout, self-service password change, and recovery PIN reset.
+ * Authentication, bootstrap accounts, lockout, self-service password change,
+ * and per-user recovery code reset.
  */
 public class AuthService {
 
@@ -118,6 +119,9 @@ public class AuthService {
         userDao.clearLoginFailures(user.getId());
         user.setPasswordHash(null);
         user.setPasswordSalt(null);
+        user.setRecoveryCodeHash(null);
+        user.setRecoveryCodeSalt(null);
+        user.setRecoveryCodeEnc(null);
         user.setFailedLoginCount(0);
         user.setLockedUntil(null);
         SessionContext.signIn(user);
@@ -195,52 +199,107 @@ public class AuthService {
         changeOwnPassword(currentPassword, newPassword);
     }
 
-    public boolean isRecoveryPinConfigured() throws SQLException {
-        String hash = settingDao.findValue(SettingKeys.RECOVERY_PIN_HASH);
-        String salt = settingDao.findValue(SettingKeys.RECOVERY_PIN_SALT);
-        return !Validation.isBlank(hash) && !Validation.isBlank(salt);
+    public boolean hasOwnRecoveryCode() throws SQLException {
+        AppUser sessionUser = requireSignedIn();
+        AppUser stored = userDao.findById(sessionUser.getId());
+        return stored != null && stored.hasRecoveryCode();
     }
 
-    public void setRecoveryPin(char[] pin) throws SQLException {
-        SessionContext.require(Permission.SETTINGS);
-        PasswordPolicy.validateRecoveryPin(pin);
-        PasswordHasher.HashResult hash = PasswordHasher.hash(pin);
-        settingDao.upsert(SettingKeys.RECOVERY_PIN_HASH, hash.getHashHex());
-        settingDao.upsert(SettingKeys.RECOVERY_PIN_SALT, hash.getSaltHex());
-        AppUser actor = SessionContext.currentUser();
-        auditService.record(AuditService.RECOVERY_PIN_SET,
-                actor == null ? "" : actor.getUsername(),
-                "Recovery PIN updated");
+    public int countUsersWithRecoveryCode() throws SQLException {
+        return userDao.countWithRecoveryCode();
     }
 
-    public void resetPasswordWithRecoveryPin(String username, char[] recoveryPin, char[] newPassword)
+    /**
+     * Saves the signed-in user's recovery code (hash for reset + encrypted copy for later view).
+     */
+    public void setOwnRecoveryCode(char[] currentPassword, char[] recoveryCode) throws SQLException {
+        AppUser sessionUser = requireSignedIn();
+        PasswordPolicy.validateRecoveryCode(recoveryCode);
+        AppUser stored = requireStoredUser(sessionUser.getId());
+        verifyCurrentPassword(stored, currentPassword);
+        PasswordHasher.HashResult hash = PasswordHasher.hash(recoveryCode);
+        String enc = RecoveryCodeCipher.encrypt(recoveryCode);
+        userDao.updateRecoveryCode(sessionUser.getId(), hash.getHashHex(), hash.getSaltHex(), enc);
+        auditService.record(AuditService.RECOVERY_PIN_SET, sessionUser.getUsername(),
+                "Personal recovery code updated");
+    }
+
+    /**
+     * Returns the signed-in user's recovery code after password confirmation.
+     */
+    public String viewOwnRecoveryCode(char[] currentPassword) throws SQLException {
+        AppUser sessionUser = requireSignedIn();
+        AppUser stored = requireStoredUser(sessionUser.getId());
+        verifyCurrentPassword(stored, currentPassword);
+        if (!stored.hasRecoveryCode()) {
+            throw new IllegalArgumentException("No recovery code set yet. Save one first.");
+        }
+        if (Validation.isBlank(stored.getRecoveryCodeEnc())) {
+            throw new IllegalArgumentException(
+                    "This recovery code cannot be shown. Set a new code to view it later.");
+        }
+        return RecoveryCodeCipher.decrypt(stored.getRecoveryCodeEnc());
+    }
+
+    public void clearOwnRecoveryCode(char[] currentPassword) throws SQLException {
+        AppUser sessionUser = requireSignedIn();
+        AppUser stored = requireStoredUser(sessionUser.getId());
+        verifyCurrentPassword(stored, currentPassword);
+        userDao.updateRecoveryCode(sessionUser.getId(), null, null, null);
+        auditService.record(AuditService.RECOVERY_PIN_SET, sessionUser.getUsername(),
+                "Personal recovery code cleared");
+    }
+
+    /**
+     * Forgot-password using that user's own recovery code (any role).
+     */
+    public void resetPasswordWithRecoveryCode(String username, char[] recoveryCode, char[] newPassword)
             throws SQLException {
         if (Validation.isBlank(username)) {
             throw new IllegalArgumentException("Username is required.");
         }
-        if (recoveryPin == null || recoveryPin.length == 0) {
-            throw new IllegalArgumentException("Recovery PIN is required.");
+        if (recoveryCode == null || recoveryCode.length == 0) {
+            throw new IllegalArgumentException("Recovery code is required.");
         }
         PasswordPolicy.validate(username.trim(), newPassword);
-        if (!isRecoveryPinConfigured()) {
-            throw new IllegalArgumentException(
-                    "Recovery PIN is not set. Ask Super Admin / Owner to set it in Settings, or reset via Users.");
-        }
-        String salt = settingDao.findValue(SettingKeys.RECOVERY_PIN_SALT);
-        String hash = settingDao.findValue(SettingKeys.RECOVERY_PIN_HASH);
-        if (!PasswordHasher.matches(recoveryPin, salt, hash)) {
-            throw new IllegalArgumentException("Recovery PIN is incorrect.");
-        }
         AppUser user = userDao.findByUsername(username.trim());
         if (user == null || !user.isActive()) {
             throw new IllegalArgumentException("User not found or inactive.");
         }
-        if (user.getRole() != Role.STORE_OWNER && user.getRole() != Role.SUPER_ADMIN) {
+        if (!user.hasRecoveryCode()) {
             throw new IllegalArgumentException(
-                    "Recovery PIN reset is only for Store Owner / Super Admin. Staff: ask Owner to reset in Users.");
+                    "No recovery code for this user. Sign in and set one under Recovery, or ask Owner to reset in Users.");
+        }
+        if (!PasswordHasher.matches(recoveryCode, user.getRecoveryCodeSalt(), user.getRecoveryCodeHash())) {
+            throw new IllegalArgumentException("Recovery code is incorrect.");
         }
         PasswordHasher.HashResult newHash = PasswordHasher.hash(newPassword);
         userDao.updatePassword(user.getId(), newHash.getHashHex(), newHash.getSaltHex(), false);
-        auditService.record(AuditService.PASSWORD_RESET, user.getUsername(), "Reset via recovery PIN");
+        auditService.record(AuditService.PASSWORD_RESET, user.getUsername(), "Reset via personal recovery code");
+    }
+
+    private AppUser requireSignedIn() {
+        AppUser sessionUser = SessionContext.currentUser();
+        if (sessionUser == null) {
+            throw new SecurityException("Sign in required.");
+        }
+        return sessionUser;
+    }
+
+    private AppUser requireStoredUser(int userId) throws SQLException {
+        AppUser stored = userDao.findById(userId);
+        if (stored == null) {
+            throw new IllegalArgumentException("User not found.");
+        }
+        return stored;
+    }
+
+    private void verifyCurrentPassword(AppUser stored, char[] currentPassword) {
+        if (currentPassword == null || currentPassword.length == 0) {
+            throw new IllegalArgumentException("Current password is required.");
+        }
+        if (!PasswordHasher.matches(currentPassword, stored.getPasswordSalt(), stored.getPasswordHash())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
     }
 }
