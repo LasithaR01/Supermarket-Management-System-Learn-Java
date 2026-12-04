@@ -28,13 +28,13 @@ import javax.swing.border.LineBorder;
 import javax.swing.plaf.basic.BasicButtonUI;
 
 /**
- * Owner / Super Admin password recovery via shop recovery PIN.
+ * Password recovery using each user's own recovery code.
  */
 public class ForgotPasswordDialog extends JDialog {
 
     private final AuthService authService = new AuthService();
     private final JTextField usernameField = new JTextField(16);
-    private final JPasswordField pinField = new JPasswordField(16);
+    private final JPasswordField codeField = new JPasswordField(16);
     private final JPasswordField newField = new JPasswordField(16);
     private final JPasswordField confirmField = new JPasswordField(16);
 
@@ -52,14 +52,15 @@ public class ForgotPasswordDialog extends JDialog {
         root.setBackground(UiTheme.PAGE);
         root.setBorder(BorderFactory.createEmptyBorder(18, 20, 18, 20));
 
-        JLabel title = new JLabel("Reset with recovery PIN");
+        JLabel title = new JLabel("Reset with your recovery code");
         title.setFont(new Font("Segoe UI", Font.BOLD, 18));
         title.setForeground(UiTheme.SIDEBAR);
 
         JLabel help = new JLabel(
                 "<html><body style='width:360px;color:#5C6B73'>"
-                        + "<b>Store Owner / Super Admin:</b> reset with the shop recovery PIN.<br>"
-                        + "<b>Cashier / Store Keeper:</b> ask the Store Owner to reset in Users."
+                        + "Enter the recovery code you saved for <b>this username</b> "
+                        + "(Settings → Account — my recovery code).<br>"
+                        + "If you never set one, ask the Store Owner to reset your password in Users."
                         + "</body></html>");
         help.setFont(new Font("Segoe UI", Font.PLAIN, 12));
 
@@ -83,7 +84,7 @@ public class ForgotPasswordDialog extends JDialog {
                 new EmptyBorder(14, 14, 14, 14)));
 
         styleField(usernameField);
-        styleField(pinField);
+        styleField(codeField);
         styleField(newField);
         styleField(confirmField);
 
@@ -92,7 +93,7 @@ public class ForgotPasswordDialog extends JDialog {
         gc.fill = GridBagConstraints.HORIZONTAL;
         int row = 0;
         row = addRow(form, gc, row, "Username", usernameField);
-        row = addRow(form, gc, row, "Recovery PIN", pinField);
+        row = addRow(form, gc, row, "Recovery code", codeField);
         row = addRow(form, gc, row, "New password", newField);
         addRow(form, gc, row, "Confirm", confirmField);
         root.add(form, BorderLayout.CENTER);
@@ -169,7 +170,7 @@ public class ForgotPasswordDialog extends JDialog {
     }
 
     private void submit() {
-        char[] pin = pinField.getPassword();
+        char[] code = codeField.getPassword();
         char[] neu = newField.getPassword();
         char[] confirm = confirmField.getPassword();
         try {
@@ -177,7 +178,7 @@ public class ForgotPasswordDialog extends JDialog {
                 JOptionPane.showMessageDialog(this, "New password and confirmation do not match.");
                 return;
             }
-            authService.resetPasswordWithRecoveryPin(usernameField.getText(), pin, neu);
+            authService.resetPasswordWithRecoveryCode(usernameField.getText(), code, neu);
             JOptionPane.showMessageDialog(this, "Password reset. You can sign in with the new password.");
             dispose();
         } catch (IllegalArgumentException e) {
@@ -185,10 +186,10 @@ public class ForgotPasswordDialog extends JDialog {
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Reset failed: " + e.getMessage());
         } finally {
-            Arrays.fill(pin, '\0');
+            Arrays.fill(code, '\0');
             Arrays.fill(neu, '\0');
             Arrays.fill(confirm, '\0');
-            pinField.setText("");
+            codeField.setText("");
             newField.setText("");
             confirmField.setText("");
         }

@@ -157,9 +157,9 @@ public class SystemMonitorService {
         return errorLogService.countLast24Hours();
     }
 
-    public boolean recoveryPinConfigured() throws SQLException {
+    public int usersWithRecoveryCode() throws SQLException {
         requireSuperAdmin();
-        return authService.isRecoveryPinConfigured();
+        return authService.countUsersWithRecoveryCode();
     }
 
     public String[] latestBackup() throws SQLException {
@@ -212,14 +212,11 @@ public class SystemMonitorService {
             sb.append("db.properties error: ").append(e.getMessage()).append(" ");
         }
         try {
-            String pinHash = settingDao.findValue(SettingKeys.RECOVERY_PIN_HASH);
-            if (pinHash == null || pinHash.trim().isEmpty()) {
-                sb.append("Recovery PIN not set.");
-            } else {
-                sb.append("Recovery PIN configured.");
-            }
+            int withCode = authService.countUsersWithRecoveryCode();
+            int users = userDao.countUsers();
+            sb.append("Recovery codes: ").append(withCode).append("/").append(users).append(" users.");
         } catch (SQLException e) {
-            sb.append("Cannot read settings.");
+            sb.append("Cannot read recovery codes.");
         }
         return sb.toString().trim();
     }

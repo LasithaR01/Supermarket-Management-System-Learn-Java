@@ -412,8 +412,8 @@ public class SuperAdminMonitorPanel extends JPanel {
             } else {
                 cardBackup.setText("<html><b>Last backup</b><br>" + latest[1] + " · " + latest[0] + "</html>");
             }
-            cardPin.setText("<html><b>Recovery PIN</b><br>"
-                    + (monitorService.recoveryPinConfigured() ? "Configured" : "NOT SET") + "</html>");
+            cardPin.setText("<html><b>Recovery codes</b><br>"
+                    + monitorService.usersWithRecoveryCode() + " user(s) set</html>");
             cardVersion.setText("<html><b>App</b><br>" + monitorService.appVersion()
                     + "<br>" + monitorService.schemaLabel() + "</html>");
             configLabel.setText(monitorService.configHealth());

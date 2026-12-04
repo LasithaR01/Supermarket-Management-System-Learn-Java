@@ -15,6 +15,9 @@ public class AppUser {
     private boolean mustChangePassword;
     private int failedLoginCount;
     private Timestamp lockedUntil;
+    private String recoveryCodeHash;
+    private String recoveryCodeSalt;
+    private String recoveryCodeEnc;
 
     public int getId() {
         return id;
@@ -98,5 +101,34 @@ public class AppUser {
 
     public boolean isLockedNow() {
         return lockedUntil != null && lockedUntil.getTime() > System.currentTimeMillis();
+    }
+
+    public String getRecoveryCodeHash() {
+        return recoveryCodeHash;
+    }
+
+    public void setRecoveryCodeHash(String recoveryCodeHash) {
+        this.recoveryCodeHash = recoveryCodeHash;
+    }
+
+    public String getRecoveryCodeSalt() {
+        return recoveryCodeSalt;
+    }
+
+    public void setRecoveryCodeSalt(String recoveryCodeSalt) {
+        this.recoveryCodeSalt = recoveryCodeSalt;
+    }
+
+    public String getRecoveryCodeEnc() {
+        return recoveryCodeEnc;
+    }
+
+    public void setRecoveryCodeEnc(String recoveryCodeEnc) {
+        this.recoveryCodeEnc = recoveryCodeEnc;
+    }
+
+    public boolean hasRecoveryCode() {
+        return recoveryCodeHash != null && !recoveryCodeHash.trim().isEmpty()
+                && recoveryCodeSalt != null && !recoveryCodeSalt.trim().isEmpty();
     }
 }

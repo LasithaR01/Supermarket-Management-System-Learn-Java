@@ -9,6 +9,9 @@ CREATE TABLE IF NOT EXISTS `app_user` (
   `password_salt` VARCHAR(64) NOT NULL,
   `role` VARCHAR(20) NOT NULL,
   `active` TINYINT(1) NOT NULL DEFAULT 1,
+  `recovery_code_hash` VARCHAR(128) NULL,
+  `recovery_code_salt` VARCHAR(64) NULL,
+  `recovery_code_enc` VARCHAR(512) NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`user_id`),
   UNIQUE KEY `uk_app_user_username` (`username`)

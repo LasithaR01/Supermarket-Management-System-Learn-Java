@@ -901,8 +901,9 @@ public class HomeFrame extends javax.swing.JFrame {
         if (btnPurchase != null) {
             btnPurchase.setVisible(SessionContext.can(Permission.PURCHASE));
         }
+        // Settings is available to every signed-in user (personal recovery + shop options when allowed).
         if (btnSettings != null) {
-            btnSettings.setVisible(SessionContext.can(Permission.SETTINGS));
+            btnSettings.setVisible(true);
         }
         if (btnUsers != null) {
             btnUsers.setVisible(SessionContext.can(Permission.USER_ADMIN));
@@ -976,7 +977,7 @@ public class HomeFrame extends javax.swing.JFrame {
         cardInvoice.setVisible(true);
         cardInvoice.setText("<html><b>Users &amp; access</b><br>Create staff and reset passwords</html>");
         cardProduct.setVisible(true);
-        cardProduct.setText("<html><b>Settings</b><br>Shop options and recovery PIN</html>");
+        cardProduct.setText("<html><b>Settings</b><br>Account recovery & shop</html>");
         cardCustomer.setVisible(true);
         cardCustomer.setText("<html><b>Change password</b><br>Update your Super Admin password</html>");
         cardSupplier.setVisible(true);
@@ -1009,10 +1010,6 @@ public class HomeFrame extends javax.swing.JFrame {
     }
 
     private void openSettings() {
-        if (!SessionContext.can(Permission.SETTINGS)) {
-            JOptionPane.showMessageDialog(this, "You do not have permission to open Settings.");
-            return;
-        }
         setScreenTitle("Settings");
         jpload.jPanelLoader(panel_load, new SettingsPanel());
     }

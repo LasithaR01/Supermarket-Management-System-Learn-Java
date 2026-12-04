@@ -160,6 +160,9 @@ public final class SchemaMigrator {
             ensureColumn(st, "app_user", "must_change_password", "TINYINT(1) NOT NULL DEFAULT 0");
             ensureColumn(st, "app_user", "failed_login_count", "INT NOT NULL DEFAULT 0");
             ensureColumn(st, "app_user", "locked_until", "TIMESTAMP NULL DEFAULT NULL");
+            ensureColumn(st, "app_user", "recovery_code_hash", "VARCHAR(128) NULL");
+            ensureColumn(st, "app_user", "recovery_code_salt", "VARCHAR(64) NULL");
+            ensureColumn(st, "app_user", "recovery_code_enc", "VARCHAR(512) NULL");
             try {
                 st.execute("ALTER TABLE `app_user` MODIFY COLUMN `role` VARCHAR(30) NOT NULL");
             } catch (SQLException ignored) {

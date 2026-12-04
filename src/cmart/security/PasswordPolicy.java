@@ -38,19 +38,25 @@ public final class PasswordPolicy {
         }
     }
 
-    public static void validateRecoveryPin(char[] pin) {
-        if (pin == null || pin.length < 6) {
-            throw new IllegalArgumentException("Recovery PIN must be at least 6 characters.");
+    public static void validateRecoveryCode(char[] code) {
+        if (code == null || code.length < 6) {
+            throw new IllegalArgumentException("Recovery code must be at least 6 characters.");
         }
         boolean hasDigit = false;
-        for (int i = 0; i < pin.length; i++) {
-            if (Character.isDigit(pin[i])) {
+        for (int i = 0; i < code.length; i++) {
+            if (Character.isDigit(code[i])) {
                 hasDigit = true;
                 break;
             }
         }
         if (!hasDigit) {
-            throw new IllegalArgumentException("Recovery PIN must include at least one number.");
+            throw new IllegalArgumentException("Recovery code must include at least one number.");
         }
+    }
+
+    /** @deprecated use {@link #validateRecoveryCode(char[])} */
+    @Deprecated
+    public static void validateRecoveryPin(char[] pin) {
+        validateRecoveryCode(pin);
     }
 }
