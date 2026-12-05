@@ -28,6 +28,10 @@ Desktop.ini
 # --- Agent extract scratch ---
 /_extract/
 
-# --- QA Agent local tooling ---
+# --- QA Agent local tooling / report artifacts ---
+# Timestamped reports are CI artifacts + PR comments — do not commit them.
 /.qa-tools/
-/docs/qa-reports/*-comment.md
+/docs/qa-reports/*.md
+/docs/qa-reports/*.json
+!/docs/qa-reports/README.md
+!/docs/qa-reports/.gitkeep
