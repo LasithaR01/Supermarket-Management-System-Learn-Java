@@ -5,6 +5,7 @@ import cmart.model.PartyFilter;
 import cmart.model.Supplier;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.PartyValidation;
 import cmart.util.Validation;
 import java.sql.SQLException;
 import java.util.List;
@@ -53,11 +54,10 @@ public class SupplierService {
     }
 
     private void validate(Supplier supplier) {
-        if (supplier == null || Validation.isBlank(supplier.getName())) {
-            throw new IllegalArgumentException("Supplier name is required.");
+        if (supplier == null) {
+            throw new IllegalArgumentException("Supplier is required.");
         }
-        if (Validation.isBlank(supplier.getPhone())) {
-            throw new IllegalArgumentException("Phone number is required.");
-        }
+        PartyValidation.requireName(supplier.getName(), "Supplier");
+        PartyValidation.requirePhone(supplier.getPhone(), "Supplier");
     }
 }

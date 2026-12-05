@@ -8,7 +8,6 @@ import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
-import java.sql.SQLException;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -16,6 +15,7 @@ import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -30,7 +30,12 @@ public class RefundPanel extends JPanel {
             new Object[] {"Product", "Barcode", "Qty", "Unit", "Total"}, 0) {
         public boolean isCellEditable(int r, int c) { return false; }
     };
+    private final DefaultTableModel historyModel = new DefaultTableModel(
+            new Object[] {"ID", "Invoice", "Barcode", "Product", "Qty", "Amount", "Reason", "By", "When"}, 0) {
+        public boolean isCellEditable(int r, int c) { return false; }
+    };
     private final JTable table = new JTable(model);
+    private final JTable historyTable = new JTable(historyModel);
 
     public RefundPanel() {
         setLayout(new BorderLayout(8, 8));
@@ -52,6 +57,16 @@ public class RefundPanel extends JPanel {
             public void actionPerformed(ActionEvent e) { loadLines(); }
         });
         row1.add(load);
+        JButton histInv = new JButton("History for invoice");
+        histInv.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) { loadInvoiceHistory(); }
+        });
+        row1.add(histInv);
+        JButton histAll = new JButton("Recent returns");
+        histAll.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) { loadRecentHistory(); }
+        });
+        row1.add(histAll);
         JPanel row2 = new JPanel();
         row2.setOpaque(false);
         row2.add(new JLabel("Return qty"));
@@ -73,7 +88,12 @@ public class RefundPanel extends JPanel {
         add(north, BorderLayout.NORTH);
         NonNegativeNumberFilter.install(qtyField);
         table.setRowHeight(30);
-        add(new JScrollPane(table), BorderLayout.CENTER);
+        historyTable.setRowHeight(28);
+        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
+                new JScrollPane(table), new JScrollPane(historyTable));
+        split.setResizeWeight(0.55);
+        add(split, BorderLayout.CENTER);
+        loadRecentHistory();
     }
 
     private void loadLines() {
@@ -82,6 +102,31 @@ public class RefundPanel extends JPanel {
             model.setRowCount(0);
             for (Object[] line : lines) {
                 model.addRow(line);
+            }
+            loadInvoiceHistory();
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
+    private void loadInvoiceHistory() {
+        historyModel.setRowCount(0);
+        try {
+            List<String[]> rows = returnService.historyForInvoice(inidField.getText());
+            for (String[] row : rows) {
+                historyModel.addRow(row);
+            }
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
+    private void loadRecentHistory() {
+        historyModel.setRowCount(0);
+        try {
+            List<String[]> rows = returnService.recentHistory(40);
+            for (String[] row : rows) {
+                historyModel.addRow(row);
             }
         } catch (Exception e) {
             JOptionPane.showMessageDialog(this, e.getMessage());

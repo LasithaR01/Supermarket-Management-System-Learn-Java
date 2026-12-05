@@ -14,6 +14,7 @@ public class Customer {
     private String personPhone;
     private String email;
     private String online;
+    private String creditBalance;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -39,4 +40,6 @@ public class Customer {
     public void setEmail(String email) { this.email = email; }
     public String getOnline() { return online; }
     public void setOnline(String online) { this.online = online; }
+    public String getCreditBalance() { return creditBalance; }
+    public void setCreditBalance(String creditBalance) { this.creditBalance = creditBalance; }
 }

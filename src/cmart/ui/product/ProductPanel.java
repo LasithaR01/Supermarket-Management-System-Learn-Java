@@ -9,14 +9,31 @@ package cmart.ui.product;
 import cmart.ui.NonNegativeNumberFilter;
 import cmart.ui.theme.UiTheme;
 
+import cmart.config.SettingKeys;
 import cmart.model.Product;
 import cmart.service.ProductService;
+import cmart.service.SettingService;
+import cmart.util.CsvExporter;
+import cmart.util.PackMath;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.io.File;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import java.util.Vector;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JFileChooser;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.JTextField;
+import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -26,6 +43,14 @@ import javax.swing.table.DefaultTableModel;
 public class ProductPanel extends javax.swing.JPanel {
 
     private final ProductService productService = new ProductService();
+    private final SettingService settingService = new SettingService();
+    private JTextField p_category;
+    private JTextField p_cost;
+    private JTextField p_expiry;
+    private JTextField p_pack;
+    private JCheckBox p_taxable;
+    private JLabel emptyLabel;
+    private double lowStockThreshold = 5;
 
     /**
      * Creates new form customer
@@ -33,8 +58,117 @@ public class ProductPanel extends javax.swing.JPanel {
     public ProductPanel() {
         initComponents();
         NonNegativeNumberFilter.install(p_qty);
+        installProductExtras();
         tb_load();
         stylePanel();
+    }
+
+    private void installProductExtras() {
+        p_category = new JTextField(12);
+        p_cost = new JTextField("0", 8);
+        p_expiry = new JTextField(10);
+        p_expiry.setToolTipText("YYYY-MM-DD");
+        p_pack = new JTextField("1", 4);
+        p_taxable = new JCheckBox("Taxable", true);
+        emptyLabel = new JLabel("No products yet — add your first item above.");
+        emptyLabel.setForeground(UiTheme.MUTED);
+        emptyLabel.setVisible(false);
+        JPanel extras = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        extras.setOpaque(false);
+        extras.add(new JLabel("Category"));
+        extras.add(p_category);
+        extras.add(new JLabel("Cost"));
+        extras.add(p_cost);
+        extras.add(new JLabel("Expiry"));
+        extras.add(p_expiry);
+        extras.add(new JLabel("Pack size"));
+        extras.add(p_pack);
+        extras.add(p_taxable);
+        JButton reorder = new JButton("Reorder list CSV");
+        reorder.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                exportReorderCsv();
+            }
+        });
+        JButton expiring = new JButton("Expiring soon");
+        expiring.addActionListener(new java.awt.event.ActionListener() {
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                showExpiring();
+            }
+        });
+        extras.add(reorder);
+        extras.add(expiring);
+        extras.add(emptyLabel);
+        add(extras, java.awt.BorderLayout.PAGE_END);
+        jTable1.setModel(new DefaultTableModel(
+                new Object[][] {},
+                new String[] {"ID", "Product", "Barcode", "Price", "Qty", "Supplier ID",
+                        "Category", "Cost", "Expiry", "Pack", "Tax", "Margin %"}
+        ) {
+            public boolean isCellEditable(int r, int c) { return false; }
+        });
+        jTable1.setDefaultRenderer(Object.class, new DefaultTableCellRenderer() {
+            public Component getTableCellRendererComponent(JTable table, Object value, boolean isSelected,
+                    boolean hasFocus, int row, int column) {
+                Component c = super.getTableCellRendererComponent(table, value, isSelected, hasFocus, row, column);
+                if (!isSelected) {
+                    try {
+                        double qty = Double.parseDouble(String.valueOf(table.getValueAt(row, 4)));
+                        if (qty <= lowStockThreshold) {
+                            c.setBackground(new Color(0xFDECEC));
+                            c.setForeground(new Color(0x8B1E1E));
+                        } else {
+                            c.setBackground(row % 2 == 0 ? Color.WHITE : new Color(0xF4FAF6));
+                            c.setForeground(UiTheme.TEXT);
+                        }
+                    } catch (Exception e) {
+                        c.setBackground(Color.WHITE);
+                        c.setForeground(UiTheme.TEXT);
+                    }
+                }
+                return c;
+            }
+        });
+        try {
+            lowStockThreshold = settingService.getDouble(SettingKeys.STOCK_LOW_THRESHOLD, 5);
+        } catch (SQLException ignored) {
+        }
+    }
+
+    private void exportReorderCsv() {
+        try {
+            double threshold = settingService.getDouble(SettingKeys.STOCK_LOW_THRESHOLD, 5);
+            List<Product> list = productService.reorderList(threshold);
+            List<String[]> rows = new ArrayList<String[]>();
+            for (Product p : list) {
+                rows.add(new String[] {
+                    p.getId(), p.getName(), p.getBarcode(), p.getQty(), p.getSupplierId(),
+                    p.getCategory() == null ? "" : p.getCategory()
+                });
+            }
+            JFileChooser chooser = new JFileChooser();
+            chooser.setSelectedFile(new File("reorder-list.csv"));
+            if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+                return;
+            }
+            CsvExporter.write(chooser.getSelectedFile(),
+                    new String[] {"ID", "Product", "Barcode", "Qty", "Supplier", "Category"}, rows);
+            JOptionPane.showMessageDialog(this, "Reorder CSV saved (" + rows.size() + " items).");
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
+    private void showExpiring() {
+        try {
+            Calendar cal = Calendar.getInstance();
+            cal.add(Calendar.DAY_OF_MONTH, 30);
+            String until = new java.text.SimpleDateFormat("yyyy-MM-dd").format(cal.getTime());
+            fillTable(productService.listExpiringOnOrBefore(until));
+            JOptionPane.showMessageDialog(this, "Showing products expiring on/before " + until);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
     }
 
   public void tb_load(){
@@ -57,7 +191,20 @@ public class ProductPanel extends javax.swing.JPanel {
           v.add(p.getPrice());
           v.add(p.getQty());
           v.add(p.getSupplierId());
+          v.add(p.getCategory() == null ? "" : p.getCategory());
+          v.add(p.getCostPrice() == null ? "0" : p.getCostPrice());
+          v.add(p.getExpiryDate() == null ? "" : p.getExpiryDate());
+          v.add(p.getPackSize() == null || p.getPackSize().isEmpty() ? "1" : p.getPackSize());
+          v.add(p.isTaxable() ? "Y" : "N");
+          double price = 0;
+          double cost = 0;
+          try { price = Double.parseDouble(p.getPrice()); } catch (Exception ignored) {}
+          try { cost = Double.parseDouble(p.getCostPrice() == null ? "0" : p.getCostPrice()); } catch (Exception ignored) {}
+          v.add(String.valueOf(PackMath.marginPercent(price, cost)));
           dt.addRow(v);
+      }
+      if (emptyLabel != null) {
+          emptyLabel.setVisible(products == null || products.isEmpty());
       }
   }
 
@@ -69,6 +216,11 @@ public class ProductPanel extends javax.swing.JPanel {
       p.setPrice(p_price.getText().trim());
       p.setQty(p_qty.getText().trim());
       p.setSupplierId(p_sid.getText().trim());
+      p.setCategory(p_category == null ? "" : p_category.getText().trim());
+      p.setCostPrice(p_cost == null || p_cost.getText().trim().isEmpty() ? "0" : p_cost.getText().trim());
+      p.setExpiryDate(p_expiry == null ? "" : p_expiry.getText().trim());
+      p.setPackSize(p_pack == null || p_pack.getText().trim().isEmpty() ? "1" : p_pack.getText().trim());
+      p.setTaxable(p_taxable == null || p_taxable.isSelected());
       return p;
   }
 
@@ -86,6 +238,21 @@ public class ProductPanel extends javax.swing.JPanel {
       p_price.setText(p.getPrice());
       p_qty.setText(nonNegativeQty(p.getQty()));
       p_sid.setText(p.getSupplierId());
+      if (p_category != null) {
+          p_category.setText(p.getCategory() == null ? "" : p.getCategory());
+      }
+      if (p_cost != null) {
+          p_cost.setText(p.getCostPrice() == null ? "0" : p.getCostPrice());
+      }
+      if (p_expiry != null) {
+          p_expiry.setText(p.getExpiryDate() == null ? "" : p.getExpiryDate());
+      }
+      if (p_pack != null) {
+          p_pack.setText(p.getPackSize() == null || p.getPackSize().isEmpty() ? "1" : p.getPackSize());
+      }
+      if (p_taxable != null) {
+          p_taxable.setSelected(p.isTaxable());
+      }
   }
 
     @SuppressWarnings("unchecked")
@@ -338,6 +505,21 @@ public class ProductPanel extends javax.swing.JPanel {
         p_price.setText(price);
         p_qty.setText(nonNegativeQty(qty));
         p_sid.setText(sid);
+        if (p_category != null && jTable1.getColumnCount() > 6) {
+            p_category.setText(String.valueOf(jTable1.getValueAt(r, 6)));
+        }
+        if (p_cost != null && jTable1.getColumnCount() > 7) {
+            p_cost.setText(String.valueOf(jTable1.getValueAt(r, 7)));
+        }
+        if (p_expiry != null && jTable1.getColumnCount() > 8) {
+            p_expiry.setText(String.valueOf(jTable1.getValueAt(r, 8)));
+        }
+        if (p_pack != null && jTable1.getColumnCount() > 9) {
+            p_pack.setText(String.valueOf(jTable1.getValueAt(r, 9)));
+        }
+        if (p_taxable != null && jTable1.getColumnCount() > 10) {
+            p_taxable.setSelected("Y".equalsIgnoreCase(String.valueOf(jTable1.getValueAt(r, 10))));
+        }
         
     }//GEN-LAST:event_jTable1MouseClicked
 

@@ -19,6 +19,9 @@ public enum Permission {
     PURCHASE,
     DASHBOARD,
     BACKUP,
+    STOCK_ADJUST,
+    EXPENSE,
+    ATTENDANCE,
     /** Dev-team only: system tools, create SUPER_ADMIN, emergency recovery. */
     SYSTEM
 }

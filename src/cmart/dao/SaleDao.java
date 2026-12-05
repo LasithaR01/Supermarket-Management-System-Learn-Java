@@ -15,7 +15,7 @@ public class SaleDao {
 
     private static final String SALE_COLS =
             "saleid, INID, Cid, Customer_Name, Total_Qty, Total_Bill, Status, Balance, "
-                    + "discount_amount, pay_method, tax_amount";
+                    + "discount_amount, pay_method, tax_amount, paid_amount, cashier, created_at";
 
     public String peekNextInvoiceNumber() throws SQLException {
         Connection con = requireConnection();
@@ -87,8 +87,8 @@ public class SaleDao {
     }
 
     public void insertCartItem(CartItem item) throws SQLException {
-        String sql = "INSERT INTO cart (INID, Product_Name, Bar_code, qty, Unit_Price, Total_Price) "
-                + "VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO cart (INID, Product_Name, Bar_code, qty, Unit_Price, Total_Price, "
+                + "line_discount, unit_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
         Connection con = requireConnection();
         PreparedStatement ps = null;
         try {
@@ -99,6 +99,10 @@ public class SaleDao {
             ps.setString(4, item.getQty());
             ps.setString(5, item.getUnitPrice());
             ps.setString(6, item.getTotalPrice());
+            ps.setString(7, item.getLineDiscount() == null || item.getLineDiscount().trim().isEmpty()
+                    ? "0" : item.getLineDiscount());
+            ps.setString(8, item.getUnitCost() == null || item.getUnitCost().trim().isEmpty()
+                    ? "0" : item.getUnitCost());
             ps.executeUpdate();
         } finally {
             DaoSupport.close(null, ps, con);
@@ -107,7 +111,8 @@ public class SaleDao {
 
     public void insertSale(Sale sale) throws SQLException {
         String sql = "INSERT INTO sales (INID, Cid, Customer_Name, Total_Qty, Total_Bill, Status, Balance, "
-                + "discount_amount, pay_method, tax_amount) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                + "discount_amount, pay_method, tax_amount, paid_amount, cashier) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
         Connection con = requireConnection();
         PreparedStatement ps = null;
         try {
@@ -122,6 +127,43 @@ public class SaleDao {
             ps.setString(8, sale.getDiscountAmount() == null ? "0" : sale.getDiscountAmount());
             ps.setString(9, sale.getPayMethod() == null ? "CASH" : sale.getPayMethod());
             ps.setString(10, sale.getTaxAmount() == null ? "0" : sale.getTaxAmount());
+            ps.setString(11, sale.getPaidAmount() == null ? "0" : sale.getPaidAmount());
+            ps.setString(12, sale.getCashier() == null ? "" : sale.getCashier());
+            ps.executeUpdate();
+        } finally {
+            DaoSupport.close(null, ps, con);
+        }
+    }
+
+    public Sale findByInvoiceId(String invoiceId) throws SQLException {
+        String sql = "SELECT " + SALE_COLS + " FROM sales WHERE INID = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setString(1, invoiceId);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return mapSale(rs);
+            }
+            return null;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    public void updateSettlement(String invoiceId, String status, String balance, String paidAmount)
+            throws SQLException {
+        String sql = "UPDATE sales SET Status = ?, Balance = ?, paid_amount = ? WHERE INID = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setString(1, status);
+            ps.setString(2, balance);
+            ps.setString(3, paidAmount);
+            ps.setString(4, invoiceId);
             ps.executeUpdate();
         } finally {
             DaoSupport.close(null, ps, con);
@@ -130,23 +172,7 @@ public class SaleDao {
 
     public List<Sale> findAll() throws SQLException {
         String sql = "SELECT " + SALE_COLS + " FROM sales ORDER BY saleid DESC";
-        List<Sale> list = new ArrayList<Sale>();
-        Connection con = ConnectionFactory.getConnection();
-        if (con == null) {
-            return list;
-        }
-        PreparedStatement ps = null;
-        ResultSet rs = null;
-        try {
-            ps = con.prepareStatement(sql);
-            rs = ps.executeQuery();
-            while (rs.next()) {
-                list.add(mapSale(rs));
-            }
-            return list;
-        } finally {
-            DaoSupport.close(rs, ps, con);
-        }
+        return queryList(sql, null, null);
     }
 
     public List<Sale> findByFilter(InvoiceFilter filter) throws SQLException {
@@ -162,6 +188,84 @@ public class SaleDao {
             ps.setString(1, "%" + f.getInvoiceId() + "%");
             ps.setString(2, "%" + f.getCustomerName() + "%");
             ps.setString(3, "%" + f.getStatus() + "%");
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(mapSale(rs));
+            }
+            return list;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    public List<Sale> findByCreatedDateRange(String fromDate, String toDate) throws SQLException {
+        String sql = "SELECT " + SALE_COLS + " FROM sales WHERE DATE(created_at) >= ? AND DATE(created_at) <= ? "
+                + "ORDER BY saleid DESC";
+        List<Sale> list = new ArrayList<Sale>();
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setString(1, fromDate);
+            ps.setString(2, toDate);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(mapSale(rs));
+            }
+            return list;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    public List<CartItem> findCartByInvoice(String invoiceId) throws SQLException {
+        List<CartItem> list = new ArrayList<CartItem>();
+        String sql = "SELECT INID, Product_Name, Bar_code, qty, Unit_Price, Total_Price, line_discount, unit_cost "
+                + "FROM cart WHERE INID = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setString(1, invoiceId);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                CartItem item = new CartItem();
+                item.setInvoiceId(rs.getString("INID"));
+                item.setProductName(rs.getString("Product_Name"));
+                item.setBarcode(rs.getString("Bar_code"));
+                item.setQty(rs.getString("qty"));
+                item.setUnitPrice(rs.getString("Unit_Price"));
+                item.setTotalPrice(rs.getString("Total_Price"));
+                try {
+                    item.setLineDiscount(rs.getString("line_discount"));
+                } catch (SQLException e) {
+                    item.setLineDiscount("0");
+                }
+                try {
+                    item.setUnitCost(rs.getString("unit_cost"));
+                } catch (SQLException e) {
+                    item.setUnitCost("0");
+                }
+                list.add(item);
+            }
+            return list;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    private List<Sale> queryList(String sql, String a, String b) throws SQLException {
+        List<Sale> list = new ArrayList<Sale>();
+        Connection con = ConnectionFactory.getConnection();
+        if (con == null) {
+            return list;
+        }
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
             rs = ps.executeQuery();
             while (rs.next()) {
                 list.add(mapSale(rs));
@@ -197,6 +301,21 @@ public class SaleDao {
         } catch (SQLException e) {
             sale.setTaxAmount("0");
         }
+        try {
+            sale.setPaidAmount(rs.getString("paid_amount"));
+        } catch (SQLException e) {
+            sale.setPaidAmount("0");
+        }
+        try {
+            sale.setCashier(rs.getString("cashier"));
+        } catch (SQLException e) {
+            sale.setCashier("");
+        }
+        try {
+            sale.setCreatedAt(String.valueOf(rs.getTimestamp("created_at")));
+        } catch (SQLException e) {
+            sale.setCreatedAt("");
+        }
         return sale;
     }
 
@@ -208,4 +327,3 @@ public class SaleDao {
         return con;
     }
 }
-

@@ -38,6 +38,13 @@ public final class SettingKeys {
     public static final String ACL_ALLOW_PRODUCT_DELETE = "acl.allow.product.delete";
     public static final String ACL_ALLOW_REFUND = "acl.allow.refund";
 
+    /** UI theme: light | dark */
+    public static final String UI_THEME = "ui.theme";
+    /** When true, Sales opens a customer-facing total window. */
+    public static final String UI_SECOND_DISPLAY = "ui.second.display";
+    /** First-run onboarding completed marker. */
+    public static final String ONBOARDING_DONE = "onboarding.done";
+
     private SettingKeys() {
     }
 }

@@ -14,6 +14,7 @@ public class Employee {
     private String personPhone;
     private String email;
     private String online;
+    private Integer appUserId;
 
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
@@ -39,4 +40,6 @@ public class Employee {
     public void setEmail(String email) { this.email = email; }
     public String getOnline() { return online; }
     public void setOnline(String online) { this.online = online; }
+    public Integer getAppUserId() { return appUserId; }
+    public void setAppUserId(Integer appUserId) { this.appUserId = appUserId; }
 }

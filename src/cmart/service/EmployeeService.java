@@ -5,6 +5,7 @@ import cmart.model.Employee;
 import cmart.model.PartyFilter;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.PartyValidation;
 import cmart.util.Validation;
 import java.sql.SQLException;
 import java.util.List;
@@ -53,11 +54,10 @@ public class EmployeeService {
     }
 
     private void validate(Employee employee) {
-        if (employee == null || Validation.isBlank(employee.getName())) {
-            throw new IllegalArgumentException("Employee name is required.");
+        if (employee == null) {
+            throw new IllegalArgumentException("Employee is required.");
         }
-        if (Validation.isBlank(employee.getPhone())) {
-            throw new IllegalArgumentException("Phone number is required.");
-        }
+        PartyValidation.requireName(employee.getName(), "Employee");
+        PartyValidation.requirePhone(employee.getPhone(), "Employee");
     }
 }

@@ -28,6 +28,9 @@ public class AuditService {
     public static final String RECOVERY_PIN_SET = "RECOVERY_PIN_SET";
     public static final String PRODUCT_DELETE = "PRODUCT_DELETE";
     public static final String SALE_DISCOUNT = "SALE_DISCOUNT";
+    public static final String PAYMENT_COLLECT = "PAYMENT_COLLECT";
+    public static final String STOCK_ADJUST = "STOCK_ADJUST";
+    public static final String EXPENSE_ADD = "EXPENSE_ADD";
     public static final String REFUND = "REFUND";
     public static final String BACKUP = "BACKUP";
     public static final String RESTORE = "RESTORE";

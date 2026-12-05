@@ -53,6 +53,24 @@ public class CustomerPanel extends javax.swing.JPanel {
   private void fillTable(List<Customer> customers) {
       DefaultTableModel dt = (DefaultTableModel) jTable1.getModel();
       dt.setRowCount(0);
+      if (customers == null || customers.isEmpty()) {
+          Vector empty = new Vector();
+          empty.add("");
+          empty.add("(no customers yet)");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("0");
+          dt.addRow(empty);
+          return;
+      }
       for (Customer c : customers) {
           Vector v = new Vector();
           v.add(c.getId());
@@ -67,6 +85,7 @@ public class CustomerPanel extends javax.swing.JPanel {
           v.add(c.getPersonPhone());
           v.add(c.getEmail());
           v.add(c.getOnline());
+          v.add(c.getCreditBalance() == null ? "0" : c.getCreditBalance());
           dt.addRow(v);
       }
   }
@@ -421,7 +440,7 @@ public class CustomerPanel extends javax.swing.JPanel {
                 .addComponent(sh_pn, javax.swing.GroupLayout.PREFERRED_SIZE, 32, javax.swing.GroupLayout.PREFERRED_SIZE))
         );
         findPanel.add(findCard, java.awt.BorderLayout.PAGE_START);
-        jTable1.setModel(new javax.swing.table.DefaultTableModel(new Object [][] {}, new String [] { "ID", "Customer", "Phone", "Billing Address", "Shipping Address", "Bank", "City", "Person", "Contact", "Contact Phone", "Email", "Online" }));
+        jTable1.setModel(new javax.swing.table.DefaultTableModel(new Object [][] {}, new String [] { "ID", "Customer", "Phone", "Billing Address", "Shipping Address", "Bank", "City", "Person", "Contact", "Contact Phone", "Email", "Online", "Credit due" }));
         jTable1.setRowHeight(32);
         jTable1.addMouseListener(new java.awt.event.MouseAdapter() {
             public void mouseClicked(java.awt.event.MouseEvent evt) { jTable1MouseClicked(evt); }

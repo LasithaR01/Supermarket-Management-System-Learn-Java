@@ -5,8 +5,10 @@ import cmart.model.Customer;
 import cmart.model.PartyFilter;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.PartyValidation;
 import cmart.util.Validation;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 
 public class CustomerService {
@@ -37,9 +39,29 @@ public class CustomerService {
         return customerDao.findByFilter(filter);
     }
 
+    public List<Customer> listWithCreditDue() throws SQLException {
+        SessionContext.require(Permission.CUSTOMER);
+        return customerDao.findWithCreditDue();
+    }
+
+    public List<String[]> outstandingCsvRows() throws SQLException {
+        List<Customer> due = listWithCreditDue();
+        List<String[]> rows = new ArrayList<String[]>();
+        for (Customer c : due) {
+            rows.add(new String[] {
+                c.getId(),
+                c.getName(),
+                c.getPhone(),
+                c.getCreditBalance() == null ? "0" : c.getCreditBalance()
+            });
+        }
+        return rows;
+    }
+
     public void save(Customer customer) throws SQLException {
         SessionContext.require(Permission.CUSTOMER);
         validate(customer);
+        assertNoDuplicate(customer, null);
         customerDao.insert(customer);
     }
 
@@ -49,6 +71,7 @@ public class CustomerService {
             throw new IllegalArgumentException("Select a customer id to update.");
         }
         validate(customer);
+        assertNoDuplicate(customer, customer.getId().trim());
         customerDao.update(customer);
     }
 
@@ -61,11 +84,21 @@ public class CustomerService {
     }
 
     private void validate(Customer customer) {
-        if (customer == null || Validation.isBlank(customer.getName())) {
-            throw new IllegalArgumentException("Customer name is required.");
+        if (customer == null) {
+            throw new IllegalArgumentException("Customer is required.");
         }
-        if (Validation.isBlank(customer.getPhone())) {
-            throw new IllegalArgumentException("Phone number is required.");
+        PartyValidation.requireName(customer.getName(), "Customer");
+        PartyValidation.requirePhone(customer.getPhone(), "Customer");
+    }
+
+    private void assertNoDuplicate(Customer customer, String excludeId) throws SQLException {
+        Customer byName = customerDao.findByName(customer.getName().trim());
+        if (byName != null && (excludeId == null || !excludeId.equals(byName.getId()))) {
+            throw new IllegalArgumentException("A customer with this name already exists.");
+        }
+        Customer byPhone = customerDao.findByPhone(customer.getPhone().trim());
+        if (byPhone != null && (excludeId == null || !excludeId.equals(byPhone.getId()))) {
+            throw new IllegalArgumentException("A customer with this phone already exists.");
         }
     }
 }

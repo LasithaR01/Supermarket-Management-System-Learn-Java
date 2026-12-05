@@ -25,10 +25,13 @@ import cmart.service.ProductService;
 import cmart.service.SaleService;
 import cmart.service.SettingService;
 import cmart.util.Money;
+import cmart.util.PackMath;
 
 import java.awt.BorderLayout;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Toolkit;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyAdapter;
@@ -41,6 +44,7 @@ import java.util.Vector;
 import javax.swing.AbstractAction;
 import javax.swing.DefaultComboBoxModel;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -66,13 +70,18 @@ public class SalePanel extends javax.swing.JPanel {
 
     private JTextField barcodeField;
     private JTextField discountField;
+    private JTextField lineDiscountField;
     private JTextField productSearchField;
     private JComboBox discountTypeBox;
     private JComboBox payMethodBox;
     private JLabel subtotalLabel;
     private JLabel taxLabel;
+    private JCheckBox packModeBox;
     private List<Product> allProducts = new ArrayList<Product>();
+    private long productsCacheAt;
+    private static final long PRODUCTS_TTL_MS = 60_000L;
     private double lastTaxAmount = 0;
+    private CustomerDisplayFrame customerDisplay;
     
     public SalePanel() {
         initComponents();
@@ -81,6 +90,7 @@ public class SalePanel extends javax.swing.JPanel {
        installTillExtras();
        stylePanel();
        bindShortcuts();
+       maybeOpenSecondDisplay();
     }
 
   public void data_load(){
@@ -91,12 +101,7 @@ public class SalePanel extends javax.swing.JPanel {
             System.out.println(e);
       }
 
-      try {
-          allProducts = productService.listAll();
-          refreshProductCombo("");
-      } catch (SQLException e) {
-            System.out.println(e);
-      }
+      reloadProductCache(true);
 
       try {
           inid.setText(saleService.peekNextInvoiceNumber());
@@ -104,6 +109,92 @@ public class SalePanel extends javax.swing.JPanel {
           inid.setText("1");
           System.out.println(e);
       }
+  }
+
+  private void reloadProductCache(boolean force) {
+      long now = System.currentTimeMillis();
+      if (!force && productsCacheAt > 0 && (now - productsCacheAt) < PRODUCTS_TTL_MS) {
+          return;
+      }
+      try {
+          allProducts = productService.listAll();
+          productsCacheAt = now;
+          refreshProductCombo(productSearchField == null ? "" : productSearchField.getText());
+      } catch (SQLException e) {
+            System.out.println(e);
+      }
+  }
+
+  private Product findCachedByBarcode(String barcode) {
+      if (barcode == null) {
+          return null;
+      }
+      for (Product p : allProducts) {
+          if (barcode.equals(p.getBarcode())) {
+              return p;
+          }
+      }
+      return null;
+  }
+
+  private Product findCachedByName(String name) {
+      if (name == null) {
+          return null;
+      }
+      for (Product p : allProducts) {
+          if (name.equals(p.getName())) {
+              return p;
+          }
+      }
+      return null;
+  }
+
+  private void beepOk() {
+      Toolkit.getDefaultToolkit().beep();
+  }
+
+  private void beepError() {
+      Toolkit.getDefaultToolkit().beep();
+      try {
+          Thread.sleep(80);
+      } catch (InterruptedException ignored) {
+      }
+      Toolkit.getDefaultToolkit().beep();
+  }
+
+  private void maybeOpenSecondDisplay() {
+      try {
+          if (settingService.getBoolean(SettingKeys.UI_SECOND_DISPLAY)) {
+              toggleCustomerDisplay(true);
+          }
+      } catch (SQLException ignored) {
+      }
+  }
+
+  private void toggleCustomerDisplay(boolean open) {
+      if (open) {
+          if (customerDisplay == null) {
+              customerDisplay = new CustomerDisplayFrame();
+          }
+          customerDisplay.setVisible(true);
+          syncCustomerDisplay();
+      } else if (customerDisplay != null) {
+          customerDisplay.dispose();
+          customerDisplay = null;
+      }
+  }
+
+  private void syncCustomerDisplay() {
+      if (customerDisplay == null) {
+          return;
+      }
+      String last = " ";
+      if (jTable1.getRowCount() > 0) {
+          int r = jTable1.getRowCount() - 1;
+          last = String.valueOf(jTable1.getValueAt(r, 1)) + " × "
+                  + String.valueOf(jTable1.getValueAt(r, 3));
+      }
+      customerDisplay.updateDisplay(last, bill_tot.getText());
   }
     
  public void pro_tot_cal(){
@@ -130,13 +221,25 @@ public class SalePanel extends javax.swing.JPanel {
  public void cart_total(){
     int numofrow = jTable1.getRowCount();
     double subtotal = 0;
+    double taxableBase = 0;
     for (int i = 0; i < numofrow; i++) {
-        subtotal += Double.valueOf(jTable1.getValueAt(i, 5).toString());
+        double lineTotal = Double.valueOf(jTable1.getValueAt(i, 6).toString());
+        subtotal += lineTotal;
+        String barcode = String.valueOf(jTable1.getValueAt(i, 2));
+        Product product = findCachedByBarcode(barcode);
+        if (product == null || product.isTaxable()) {
+            taxableBase += lineTotal;
+        }
     }
     subtotal = Money.round(subtotal);
+    taxableBase = Money.round(taxableBase);
     double discount = Money.round(computeDiscount(subtotal));
     double afterDiscount = Money.round(Math.max(0, subtotal - discount));
-    lastTaxAmount = Money.round(computeTax(afterDiscount));
+    double taxableAfter = afterDiscount;
+    if (subtotal > 0 && taxableBase < subtotal) {
+        taxableAfter = Money.round(afterDiscount * (taxableBase / subtotal));
+    }
+    lastTaxAmount = Money.round(computeTax(taxableAfter));
     double net = Money.round(afterDiscount + lastTaxAmount);
     if (subtotalLabel != null) {
         subtotalLabel.setText(Money.format(subtotal));
@@ -151,6 +254,7 @@ public class SalePanel extends javax.swing.JPanel {
         totals += Double.valueOf(jTable1.getValueAt(i, 3).toString());
     }
     tot_qty.setText(Double.toString(totals));
+    syncCustomerDisplay();
  }
 
     private double computeTax(double taxable) {
@@ -310,6 +414,7 @@ public class SalePanel extends javax.swing.JPanel {
 
         discountField = new JTextField("0", 6);
         discountTypeBox = new JComboBox(new Object[] {"Rs", "%"});
+        lineDiscountField = new JTextField("0", 6);
         payMethodBox = new JComboBox(PayMethod.values());
         subtotalLabel = new JLabel("0.00");
         taxLabel = new JLabel("0.00");
@@ -338,34 +443,63 @@ public class SalePanel extends javax.swing.JPanel {
         searchRow.add(new JLabel("Find product"));
         searchRow.add(productSearchField);
 
+        packModeBox = new JCheckBox("Qty in packs");
+        packModeBox.setOpaque(false);
+        packModeBox.setToolTipText("When checked, qty is packs × product pack size");
+
         JPanel extras = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
         extras.setOpaque(false);
         extras.add(new JLabel("Subtotal"));
         extras.add(subtotalLabel);
-        extras.add(new JLabel("Discount"));
+        extras.add(new JLabel("Bill discount"));
         extras.add(discountField);
         extras.add(discountTypeBox);
+        extras.add(new JLabel("Line disc"));
+        extras.add(lineDiscountField);
         extras.add(new JLabel("Tax"));
         extras.add(taxLabel);
         extras.add(new JLabel("Pay"));
         extras.add(payMethodBox);
+        extras.add(packModeBox);
 
         JButton holdBtn = new JButton("Hold (F4)");
+        holdBtn.setPreferredSize(new Dimension(140, 44));
         holdBtn.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 holdCurrentBill();
             }
         });
         JButton recallBtn = new JButton("Recall");
+        recallBtn.setPreferredSize(new Dimension(140, 44));
         recallBtn.addActionListener(new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 recallHeldBill();
+            }
+        });
+        JButton refreshProducts = new JButton("Refresh products");
+        refreshProducts.setPreferredSize(new Dimension(160, 44));
+        refreshProducts.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                reloadProductCache(true);
+            }
+        });
+        JButton secondDisplay = new JButton("Customer display");
+        secondDisplay.setPreferredSize(new Dimension(160, 44));
+        secondDisplay.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                toggleCustomerDisplay(customerDisplay == null || !customerDisplay.isVisible());
             }
         });
         cartButtons.add(javax.swing.Box.createVerticalStrut(8));
         cartButtons.add(holdBtn);
         cartButtons.add(javax.swing.Box.createVerticalStrut(8));
         cartButtons.add(recallBtn);
+        cartButtons.add(javax.swing.Box.createVerticalStrut(8));
+        cartButtons.add(refreshProducts);
+        cartButtons.add(javax.swing.Box.createVerticalStrut(8));
+        cartButtons.add(secondDisplay);
+        jButton1.setPreferredSize(new Dimension(160, 48));
+        jButton4.setPreferredSize(new Dimension(180, 52));
 
         remove(payCard);
         JPanel south = new JPanel(new BorderLayout(0, 8));
@@ -434,13 +568,19 @@ public class SalePanel extends javax.swing.JPanel {
         if (code.isEmpty()) {
             return;
         }
+        reloadProductCache(false);
         try {
-            Product product = productService.getByBarcode(code);
+            Product product = findCachedByBarcode(code);
             if (product == null) {
+                product = productService.getByBarcode(code);
+            }
+            if (product == null) {
+                beepError();
                 JOptionPane.showMessageDialog(this, "No product for barcode: " + code);
                 barcodeField.selectAll();
                 return;
             }
+            beepOk();
             com_pro.setSelectedItem(product.getName());
             br_code.setText(product.getBarcode());
             u_price.setText(product.getPrice());
@@ -452,6 +592,7 @@ public class SalePanel extends javax.swing.JPanel {
             barcodeField.setText("");
             barcodeField.requestFocusInWindow();
         } catch (SQLException e) {
+            beepError();
             JOptionPane.showMessageDialog(this, "Barcode lookup failed: " + e.getMessage());
         }
     }
@@ -465,7 +606,10 @@ public class SalePanel extends javax.swing.JPanel {
             line.setBarcode(dt.getValueAt(i, 2).toString());
             line.setQty(dt.getValueAt(i, 3).toString());
             line.setUnitPrice(dt.getValueAt(i, 4).toString());
-            line.setTotalPrice(dt.getValueAt(i, 5).toString());
+            Object disc = dt.getColumnCount() > 6 ? dt.getValueAt(i, 5) : "0";
+            Object total = dt.getColumnCount() > 6 ? dt.getValueAt(i, 6) : dt.getValueAt(i, 5);
+            line.setLineDiscount(disc == null ? "0" : disc.toString());
+            line.setTotalPrice(total.toString());
             lines.add(line);
         }
         return lines;
@@ -519,6 +663,7 @@ public class SalePanel extends javax.swing.JPanel {
                 v.add(line.getBarcode());
                 v.add(line.getQty());
                 v.add(line.getUnitPrice());
+                v.add(line.getLineDiscount() == null ? "0" : line.getLineDiscount());
                 v.add(line.getTotalPrice());
                 dt.addRow(v);
             }
@@ -656,7 +801,7 @@ public class SalePanel extends javax.swing.JPanel {
         cartPanel.setLayout(new java.awt.BorderLayout(8, 0));
         jTable1.setModel(new javax.swing.table.DefaultTableModel(
             new Object [][] {},
-            new String [] { "Invoice No", "Product", "Barcode", "Qty", "Unit Price", "Total" }
+            new String [] { "Invoice No", "Product", "Barcode", "Qty", "Unit Price", "Line Disc", "Total" }
         ) {
             public boolean isCellEditable(int row, int column) {
                 return false;
@@ -800,6 +945,16 @@ public class SalePanel extends javax.swing.JPanel {
             return;
         }
 
+        Product selected = findCachedByBarcode(barcode);
+        if (selected == null) {
+            selected = findCachedByName(String.valueOf(com_pro.getSelectedItem()));
+        }
+        if (packModeBox != null && packModeBox.isSelected() && selected != null) {
+            qty = PackMath.piecesFromPacks(qty, selected.getPackSize());
+            qtyText = Money.format(qty);
+            p_qty.setText(qtyText);
+        }
+
         try {
             String error = saleService.validateSaleQty(barcode, qty, qtyAlreadyInCart(barcode));
             if (error != null) {
@@ -814,6 +969,33 @@ public class SalePanel extends javax.swing.JPanel {
 
         pro_tot_cal();
 
+        double lineDisc = 0;
+        try {
+            if (lineDiscountField != null && lineDiscountField.getText() != null) {
+                String raw = lineDiscountField.getText().trim();
+                if (!raw.isEmpty()) {
+                    lineDisc = Money.round(Double.parseDouble(raw));
+                }
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Line discount is invalid.");
+            return;
+        }
+        if (lineDisc < 0) {
+            JOptionPane.showMessageDialog(this, "Line discount can't be negative.");
+            return;
+        }
+        double lineTotal;
+        try {
+            lineTotal = Money.round(Double.parseDouble(tot_price.getText().trim()) - lineDisc);
+        } catch (NumberFormatException e) {
+            lineTotal = 0;
+        }
+        if (lineTotal < 0) {
+            JOptionPane.showMessageDialog(this, "Line discount cannot exceed line total.");
+            return;
+        }
+
         DefaultTableModel dt = (DefaultTableModel) jTable1.getModel();
         Vector v = new Vector();
         v.add(inid.getText());
@@ -821,12 +1003,16 @@ public class SalePanel extends javax.swing.JPanel {
         v.add(barcode);
         v.add(qtyText);
         v.add(u_price.getText());
-        v.add(tot_price.getText());
+        v.add(Money.format(lineDisc));
+        v.add(Money.format(lineTotal));
         dt.addRow(v);
 
         cart_total();
         tot();
         p_qty.setText("1");
+        if (lineDiscountField != null) {
+            lineDiscountField.setText("0");
+        }
         pro_tot_cal();
         p_qty.requestFocus();
     }//GEN-LAST:event_jButton1ActionPerformed
@@ -919,11 +1105,19 @@ public class SalePanel extends javax.swing.JPanel {
         paidAmt = Money.round(paidAmt);
         billTotal = Money.round(billTotal);
         if (paidAmt < billTotal) {
-            JOptionPane.showMessageDialog(this,
-                    "Paid amount (" + Money.format(paidAmt) + ") is less than bill total ("
-                            + Money.format(billTotal) + ").");
-            paid_amt.requestFocus();
-            return;
+            int ok = JOptionPane.showConfirmDialog(this,
+                    "Paid (" + Money.format(paidAmt) + ") is less than bill ("
+                            + Money.format(billTotal) + ").\nSave as credit / pay-later for this customer?",
+                    "Credit sale",
+                    JOptionPane.YES_NO_OPTION);
+            if (ok != JOptionPane.YES_OPTION) {
+                paid_amt.requestFocus();
+                return;
+            }
+            if (cus_id == null || cus_id.trim().isEmpty() || "0".equals(cus_id.trim())) {
+                JOptionPane.showMessageDialog(this, "Pick a saved customer for credit sales.");
+                return;
+            }
         }
 
         List<CartItem> lines = currentCartLines();

@@ -48,9 +48,23 @@ public class InvoicePanel extends javax.swing.JPanel {
                 reprintSelected();
             }
         });
+        JButton collect = new JButton("Collect payment");
+        collect.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                collectPayment();
+            }
+        });
+        JButton history = new JButton("Payment history");
+        history.addActionListener(new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                showPaymentHistory();
+            }
+        });
         JPanel south = new JPanel(new FlowLayout(FlowLayout.LEFT));
         south.setOpaque(false);
         south.add(reprint);
+        south.add(collect);
+        south.add(history);
         add(south, BorderLayout.PAGE_END);
 
         jTable1.addMouseListener(new MouseAdapter() {
@@ -79,6 +93,61 @@ public class InvoicePanel extends javax.swing.JPanel {
         }
     }
 
+    private void collectPayment() {
+        int row = jTable1.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select an UnPaid / Partial invoice first.");
+            return;
+        }
+        String invId = String.valueOf(jTable1.getValueAt(row, 1));
+        String dueText = String.valueOf(jTable1.getValueAt(row, 7));
+        String amountText = JOptionPane.showInputDialog(this,
+                "Collect amount (due " + dueText + ")", dueText);
+        if (amountText == null || amountText.trim().isEmpty()) {
+            return;
+        }
+        try {
+            double amount = Double.parseDouble(amountText.trim());
+            invoiceService.collectPayment(invId, amount, "CASH");
+            JOptionPane.showMessageDialog(this, "Payment recorded.");
+            datalad();
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(this, "Enter a valid amount.");
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
+    private void showPaymentHistory() {
+        int row = jTable1.getSelectedRow();
+        if (row < 0) {
+            JOptionPane.showMessageDialog(this, "Select an invoice first.");
+            return;
+        }
+        String invId = String.valueOf(jTable1.getValueAt(row, 1));
+        try {
+            List payments = invoiceService.paymentHistory(invId);
+            if (payments.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "No payments recorded for invoice " + invId);
+                return;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.append("Payments for ").append(invId).append('\n');
+            for (int i = 0; i < payments.size(); i++) {
+                Object[] p = (Object[]) payments.get(i);
+                sb.append(" • ").append(p[0]).append(" via ").append(p[1])
+                        .append(" by ").append(p[3]).append(" @ ").append(p[4]);
+                if (p[2] != null && String.valueOf(p[2]).trim().length() > 0) {
+                    sb.append(" (").append(p[2]).append(')');
+                }
+                sb.append('\n');
+            }
+            JOptionPane.showMessageDialog(this, sb.toString());
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
+    }
+
     
   public void datalad(){
       try {
@@ -94,6 +163,19 @@ public class InvoicePanel extends javax.swing.JPanel {
   private void fillTable(List<Sale> sales) {
       DefaultTableModel dt = (DefaultTableModel) jTable1.getModel();
       dt.setRowCount(0);
+      if (sales == null || sales.isEmpty()) {
+          Vector empty = new Vector();
+          empty.add("");
+          empty.add("(no invoices)");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          empty.add("");
+          dt.addRow(empty);
+          return;
+      }
       for (Sale sale : sales) {
           Vector v = new Vector();
           v.add(sale.getSaleId());

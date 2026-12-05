@@ -15,10 +15,15 @@ import cmart.ui.dashboard.DashboardPanel;
 import cmart.ui.employee.EmployeePanel;
 import cmart.ui.invoice.InvoicePanel;
 import cmart.ui.product.ProductPanel;
+import cmart.ui.attendance.AttendancePanel;
+import cmart.ui.expense.ExpensePanel;
+import cmart.ui.onboarding.OnboardingDialog;
+import cmart.ui.phase6.Phase6StubPanel;
 import cmart.ui.purchase.PurchasePanel;
 import cmart.ui.refund.RefundPanel;
 import cmart.ui.report.ReportsPanel;
 import cmart.ui.sale.SalePanel;
+import cmart.ui.stock.StockAdjustPanel;
 import cmart.security.Role;
 import cmart.ui.admin.SuperAdminMonitorPanel;
 import cmart.ui.admin.UsersPanel;
@@ -26,6 +31,7 @@ import cmart.ui.settings.SettingsPanel;
 import cmart.ui.shift.ShiftPanel;
 import cmart.ui.supplier.SupplierPanel;
 import cmart.ui.theme.UiTheme;
+import cmart.util.ThemeMode;
 import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -38,17 +44,21 @@ import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ItemEvent;
 import java.awt.event.ItemListener;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.sql.SQLException;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JToggleButton;
+import javax.swing.KeyStroke;
 import javax.swing.Timer;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -70,6 +80,10 @@ public class HomeFrame extends javax.swing.JFrame {
     private JButton btnRefund;
     private JButton btnShift;
     private JButton btnPurchase;
+    private JButton btnStockAdjust;
+    private JButton btnExpense;
+    private JButton btnAttendance;
+    private JButton btnPhase6;
     private JButton btnDashboard;
     private JLabel userLabel;
     private Timer idleCheckTimer;
@@ -79,10 +93,13 @@ public class HomeFrame extends javax.swing.JFrame {
         if (!SessionContext.isSignedIn()) {
             throw new IllegalStateException("HomeFrame requires a signed-in session");
         }
+        applyPersistedTheme();
         initComponents();
         styleShell();
         applyBranding();
         applyRoleAccess();
+        installGlobalShortcuts();
+        maybeRunOnboarding();
         installIdleWatch();
         setExtendedState(HomeFrame.MAXIMIZED_BOTH);
     }
@@ -755,10 +772,38 @@ public class HomeFrame extends javax.swing.JFrame {
             }
         });
 
+        btnStockAdjust = headerOpButton("Stock adj", new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                home_bnt_grp.clearSelection();
+                openStockAdjust();
+            }
+        });
+
+        btnExpense = headerOpButton("Expenses", new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                home_bnt_grp.clearSelection();
+                openExpenses();
+            }
+        });
+
+        btnAttendance = headerOpButton("Attendance", new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                home_bnt_grp.clearSelection();
+                openAttendance();
+            }
+        });
+
         btnSettings = headerOpButton("Settings", new ActionListener() {
             public void actionPerformed(ActionEvent e) {
                 home_bnt_grp.clearSelection();
                 openSettings();
+            }
+        });
+
+        btnPhase6 = headerOpButton("Extras", new ActionListener() {
+            public void actionPerformed(ActionEvent e) {
+                home_bnt_grp.clearSelection();
+                openPhase6();
             }
         });
 
@@ -789,6 +834,10 @@ public class HomeFrame extends javax.swing.JFrame {
         sessionBar.add(btnRefund);
         sessionBar.add(btnShift);
         sessionBar.add(btnPurchase);
+        sessionBar.add(btnStockAdjust);
+        sessionBar.add(btnExpense);
+        sessionBar.add(btnAttendance);
+        sessionBar.add(btnPhase6);
         sessionBar.add(btnUsers);
         sessionBar.add(btnSettings);
         sessionBar.add(btnPassword);
@@ -901,6 +950,20 @@ public class HomeFrame extends javax.swing.JFrame {
         if (btnPurchase != null) {
             btnPurchase.setVisible(SessionContext.can(Permission.PURCHASE));
         }
+        if (btnStockAdjust != null) {
+            btnStockAdjust.setVisible(SessionContext.can(Permission.STOCK_ADJUST));
+        }
+        if (btnExpense != null) {
+            btnExpense.setVisible(SessionContext.can(Permission.EXPENSE));
+        }
+        if (btnAttendance != null) {
+            btnAttendance.setVisible(SessionContext.can(Permission.ATTENDANCE));
+        }
+        if (btnPhase6 != null) {
+            // Roadmap stubs: owners / super only (not till staff)
+            btnPhase6.setVisible(SessionContext.can(Permission.SETTINGS)
+                    || SessionContext.can(Permission.SYSTEM));
+        }
         // Settings is available to every signed-in user (personal recovery + shop options when allowed).
         if (btnSettings != null) {
             btnSettings.setVisible(true);
@@ -964,6 +1027,18 @@ public class HomeFrame extends javax.swing.JFrame {
         if (btnPurchase != null) {
             btnPurchase.setVisible(false);
         }
+        if (btnStockAdjust != null) {
+            btnStockAdjust.setVisible(false);
+        }
+        if (btnExpense != null) {
+            btnExpense.setVisible(false);
+        }
+        if (btnAttendance != null) {
+            btnAttendance.setVisible(false);
+        }
+        if (btnPhase6 != null) {
+            btnPhase6.setVisible(true);
+        }
         if (btnUsers != null) {
             btnUsers.setVisible(true);
         }
@@ -1012,6 +1087,15 @@ public class HomeFrame extends javax.swing.JFrame {
     private void openSettings() {
         setScreenTitle("Settings");
         jpload.jPanelLoader(panel_load, new SettingsPanel());
+    }
+
+    private void openPhase6() {
+        if (!SessionContext.can(Permission.SETTINGS) && !SessionContext.can(Permission.SYSTEM)) {
+            JOptionPane.showMessageDialog(this, "Phase 6 extras are for Store Owner / Super Admin.");
+            return;
+        }
+        setScreenTitle("Smart extras (stubs)");
+        jpload.jPanelLoader(panel_load, new Phase6StubPanel());
     }
 
     private void openUsers() {
@@ -1063,6 +1147,97 @@ public class HomeFrame extends javax.swing.JFrame {
         }
         setScreenTitle("Purchase");
         jpload.jPanelLoader(panel_load, new PurchasePanel());
+    }
+
+    private void openStockAdjust() {
+        if (!SessionContext.can(Permission.STOCK_ADJUST)) {
+            JOptionPane.showMessageDialog(this, "You do not have permission for stock adjustments.");
+            return;
+        }
+        setScreenTitle("Stock adjustment");
+        jpload.jPanelLoader(panel_load, new StockAdjustPanel());
+    }
+
+    private void openExpenses() {
+        if (!SessionContext.can(Permission.EXPENSE)) {
+            JOptionPane.showMessageDialog(this, "You do not have permission for expenses.");
+            return;
+        }
+        setScreenTitle("Expenses");
+        jpload.jPanelLoader(panel_load, new ExpensePanel());
+    }
+
+    private void openAttendance() {
+        if (!SessionContext.can(Permission.ATTENDANCE)) {
+            JOptionPane.showMessageDialog(this, "You do not have permission for attendance.");
+            return;
+        }
+        setScreenTitle("Attendance");
+        jpload.jPanelLoader(panel_load, new AttendancePanel());
+    }
+
+    private void applyPersistedTheme() {
+        try {
+            UiTheme.applyThemeMode(ThemeMode.isDark(settingService.get(SettingKeys.UI_THEME)));
+        } catch (SQLException ignored) {
+            UiTheme.applyThemeMode(false);
+        }
+    }
+
+    private void maybeRunOnboarding() {
+        try {
+            if (OnboardingDialog.needsOnboarding(settingService) && SessionContext.can(Permission.SETTINGS)) {
+                OnboardingDialog dialog = new OnboardingDialog(this);
+                dialog.setVisible(true);
+                applyBranding();
+            }
+        } catch (SQLException ignored) {
+        }
+    }
+
+    private void installGlobalShortcuts() {
+        JComponent root = getRootPane();
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F5, 0), "navSale");
+        root.getActionMap().put("navSale", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                if (SessionContext.can(Permission.SALE)) {
+                    home_bnt_grp.clearSelection();
+                    setScreenTitle("Sale");
+                    jpload.jPanelLoader(panel_load, new SalePanel());
+                }
+            }
+        });
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F6, 0), "navInvoice");
+        root.getActionMap().put("navInvoice", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                if (SessionContext.can(Permission.INVOICE)) {
+                    home_bnt_grp.clearSelection();
+                    setScreenTitle("Invoice");
+                    jpload.jPanelLoader(panel_load, new InvoicePanel());
+                }
+            }
+        });
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F7, 0), "navProducts");
+        root.getActionMap().put("navProducts", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                if (SessionContext.can(Permission.PRODUCT)) {
+                    home_bnt_grp.clearSelection();
+                    setScreenTitle("Products");
+                    jpload.jPanelLoader(panel_load, new ProductPanel());
+                }
+            }
+        });
+        root.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
+                .put(KeyStroke.getKeyStroke(KeyEvent.VK_F8, 0), "navReturns");
+        root.getActionMap().put("navReturns", new AbstractAction() {
+            public void actionPerformed(ActionEvent e) {
+                home_bnt_grp.clearSelection();
+                openRefund();
+            }
+        });
     }
 
     private void signOut() {

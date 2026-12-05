@@ -14,7 +14,7 @@ public class CustomerDao {
 
     private static final String COLS =
             "cid, customer_name, Tp_Number, billing_address, shipping_address, bank, city, "
-                    + "person_name, contact_person, person_tp, email, online";
+                    + "person_name, contact_person, person_tp, email, online, credit_balance";
 
     public List<String> findAllNames() throws SQLException {
         List<String> names = new ArrayList<String>();
@@ -67,6 +67,24 @@ public class CustomerDao {
         try {
             ps = con.prepareStatement(sql);
             ps.setString(1, name);
+            rs = ps.executeQuery();
+            if (rs.next()) {
+                return map(rs);
+            }
+            return null;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    public Customer findByPhone(String phone) throws SQLException {
+        String sql = "SELECT " + COLS + " FROM customer WHERE Tp_Number = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setString(1, phone);
             rs = ps.executeQuery();
             if (rs.next()) {
                 return map(rs);
@@ -158,6 +176,31 @@ public class CustomerDao {
         }
     }
 
+    public void adjustCreditBalance(String customerId, double delta) throws SQLException {
+        if (customerId == null || customerId.trim().isEmpty() || delta == 0) {
+            return;
+        }
+        String sql = "UPDATE customer SET credit_balance = CAST(CAST(IFNULL(NULLIF(credit_balance,''),'0') "
+                + "AS DECIMAL(12,2)) + ? AS CHAR) WHERE cid = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setDouble(1, delta);
+            ps.setString(2, customerId.trim());
+            ps.executeUpdate();
+        } finally {
+            DaoSupport.close(null, ps, con);
+        }
+    }
+
+    public List<Customer> findWithCreditDue() throws SQLException {
+        String sql = "SELECT " + COLS + " FROM customer "
+                + "WHERE CAST(IFNULL(NULLIF(credit_balance,''),'0') AS DECIMAL(12,2)) > 0 "
+                + "ORDER BY CAST(credit_balance AS DECIMAL(12,2)) DESC";
+        return query(sql);
+    }
+
     private List<Customer> query(String sql) throws SQLException {
         List<Customer> list = new ArrayList<Customer>();
         Connection con = ConnectionFactory.getConnection();
@@ -214,6 +257,8 @@ public class CustomerDao {
         c.setPersonPhone(safe(rs, "person_tp"));
         c.setEmail(safe(rs, "email"));
         c.setOnline(safe(rs, "online"));
+        String credit = safe(rs, "credit_balance");
+        c.setCreditBalance(credit.isEmpty() ? "0" : credit);
         return c;
     }
 

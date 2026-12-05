@@ -27,4 +27,11 @@ public class SettingKeysTest {
         assertEquals("schema.version", SettingKeys.SCHEMA_VERSION);
         assertEquals("schema.migrate.last", SettingKeys.SCHEMA_LAST_MIGRATE);
     }
+
+    @Test
+    public void wave3UiSettingKeysPresent() {
+        assertEquals("ui.theme", SettingKeys.UI_THEME);
+        assertEquals("ui.second.display", SettingKeys.UI_SECOND_DISPLAY);
+        assertEquals("onboarding.done", SettingKeys.ONBOARDING_DONE);
+    }
 }
