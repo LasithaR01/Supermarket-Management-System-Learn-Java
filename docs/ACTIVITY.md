@@ -29,6 +29,23 @@ Full guide: [COMMIT_GUIDE.md](COMMIT_GUIDE.md)
 
 | When | Who | Type | Module | Note | Source |
 |------|-----|------|--------|------|--------|
+| 2026-12-06 03:37 | Lasitha Ransara | `chore` | `repo` | Merge pull request #35 from LasithaR01/feat/fix-qa-agent-coverage | git `5efc9ec` |
+| 2026-12-06 03:36 | Lasitha Ransara | `chore` | `general` | Ignore Python __pycache__ from local QA agent runs. | git `92fe534` |
+| 2026-12-06 03:36 | Lasitha Ransara | `fix` | `general` | Fix QA Agent coverage gaps for Wave 3 modules. | git `448158e` |
+| 2026-12-06 03:18 | Lasitha Ransara | `chore` | `repo` | Merge pull request #34 from LasithaR01/feature | git `4f744a6` |
+| 2026-12-06 03:16 | Lasitha Ransara | `feat` | `general` | Enhance attendance and expense management features | git `f6beaed` |
+| 2026-12-06 03:14 | Lasitha Ransara | `feat` | `general` | Add attendance and expense management features | git `bfcb0aa` |
+| 2026-12-05 02:05 | Lasitha Ransara | `chore` | `repo` | Merge pull request #33 from LasithaR01/feat/per-user-recovery-code | git `e3a2f4d` |
+| 2026-12-05 02:04 | Lasitha Ransara | `fix` | `general` | Add password recovery QA report | git `9ee9b34` |
+| 2026-12-05 02:03 | Lasitha Ransara | `feat` | `general` | Add JUnit coverage for per-user recovery modules. | git `66a5fe5` |
+| 2026-12-05 01:58 | Lasitha Ransara | `chore` | `general` | Move password recovery to per-user codes in Settings. | git `c8f8465` |
+| 2026-12-03 04:18 | Lasitha Ransara | `chore` | `repo` | Merge pull request #31 from LasithaR01/bugfix | git `dd3236b` |
+| 2026-12-03 04:17 | Lasitha Ransara | `chore` | `repo` | Merge branch 'main' into bugfix | git `d75675a` |
+| 2026-12-03 04:16 | Lasitha Ransara | `chore` | `repo` | Merge pull request #32 from LasithaR01/fix/qa-once-and-automerge | git `a2443b6` |
+| 2026-12-03 04:14 | Lasitha Ransara | `ci` | `qa` | run once, no report push loop, auto-merge on PASS | git `74f6f41` |
+| 2026-12-03 03:55 | Lasitha Ransara | `feat` | `sale` | enhance sale completion process and reset UI fields | git `1e03b5a` |
+| 2026-12-02 23:02 | Lasitha Ransara | `chore` | `repo` | Merge pull request #30 from LasithaR01/docs/update-activity-seed | git `f39573a` |
+| 2026-12-02 23:01 | Lasitha Ransara | `docs` | `docs` | refresh activity-seed.json with sales fixes and QA/CI work | git `2d16202` |
 | 2026-12-02 22:55 | Lasitha Ransara | `chore` | `repo` | Merge pull request #29 from LasithaR01/feat/qa-report-retention | git `a66261f` |
 | 2026-12-02 22:54 | Lasitha Ransara | `chore` | `ci` | Auto-delete docs/qa-reports md/json older than 1 day | seed |
 | 2026-12-02 22:54 | Lasitha Ransara | `chore` | `qa` | auto-delete QA report md/json older than 1 day | git `4d56843` |
@@ -40,6 +57,7 @@ Full guide: [COMMIT_GUIDE.md](COMMIT_GUIDE.md)
 | 2026-12-02 22:47 | Lasitha Ransara | `fix` | `ci` | publish ACTIVITY.md via PR when main push is blocked | git `c7c09c3` |
 | 2026-12-02 22:44 | Lasitha Ransara | `chore` | `repo` | Merge pull request #26 from LasithaR01/integration | git `a758811` |
 | 2026-12-02 22:43 | Lasitha Ransara | `chore` | `repo` | Merge branch 'integration' of https://github.com/LasithaR01/Supermarket-Management-System-Learn-Java into integration | git `0e4bf0f` |
+| 2026-12-02 22:40 | github-actions[bot] | `docs` | `qa` | QA Agent report for PR #31 | git `fdd2657` |
 | 2026-12-02 22:40 | Lasitha Ransara | `chore` | `repo` | Merge pull request #25 from LasithaR01/integration | git `5b41600` |
 | 2026-12-02 22:39 | Lasitha Ransara | `fix` | `ci` | Broaden QA Agent triggers so Actions runs on PR/integration | seed |
 | 2026-12-02 22:39 | Lasitha Ransara | `fix` | `qa` | broaden QA Agent workflow triggers so Actions runs | git `69a4666` |
