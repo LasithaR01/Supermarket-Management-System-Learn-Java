@@ -1,5 +1,7 @@
 # --- Compiled / generated ---
 *.class
+**/__pycache__/
+*.pyc
 /build/
 /dist/
 /nbproject/private/
