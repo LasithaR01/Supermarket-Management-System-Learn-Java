@@ -39,12 +39,16 @@ Map changed paths to modules (see table). Always include **directly** changed mo
 | `src/cmart/ui/customer/**`, `src/cmart/service/CustomerService.java` | Customers |
 | `src/cmart/ui/supplier/**`, `src/cmart/service/SupplierService.java` | Suppliers |
 | `src/cmart/ui/employee/**`, `src/cmart/service/EmployeeService.java` | Employees |
-| `src/cmart/ui/purchase/**`, `src/cmart/service/PurchaseService.java` | Purchase |
+| `src/cmart/ui/attendance/**`, `src/cmart/service/AttendanceService.java`, `AttendanceDao` / model | Attendance |
+| `src/cmart/ui/expense/**`, `src/cmart/service/ExpenseService.java` | Expenses |
+| `src/cmart/ui/stock/**`, `src/cmart/service/StockAdjustService.java` | Stock adjust |
+| `src/cmart/ui/purchase/**`, `PurchaseService` / `PurchaseDao` / `ReceiveMath` | Purchase |
 | `src/cmart/ui/refund/**`, `src/cmart/service/ReturnService.java` | Returns |
-| `src/cmart/ui/shift/**`, `src/cmart/service/ShiftService.java` | Cashier shift |
+| `src/cmart/ui/shift/**`, `ShiftService` / `ShiftDao` / `ShiftWindow` | Cashier shift |
 | `src/cmart/ui/dashboard/**`, `src/cmart/service/DashboardService.java` | Dashboard |
-| `src/cmart/ui/settings/**`, `src/cmart/service/SettingService.java` | Settings |
-| `src/cmart/ui/report/**`, `src/cmart/resources/reports/**` | Reports |
+| `src/cmart/ui/settings/**`, `SettingService`, `ui/onboarding/**` | Settings |
+| `src/cmart/ui/report/**`, `BusinessReportService`, `PayablesService`, reports | Reports |
+| `src/cmart/ui/phase6/**` | Phase 6 stubs |
 | `src/cmart/db/**`, `src/cmart/config/**`, `sql/**` | Database |
 | `src/cmart/ui/shell/**`, `src/cmart/ui/theme/**` | Shell / Home |
 | `test/**` | QA harness |
