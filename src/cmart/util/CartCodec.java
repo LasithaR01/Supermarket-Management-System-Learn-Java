@@ -6,7 +6,7 @@ import java.util.List;
 
 /**
  * Simple text encoding for held carts (no external JSON dependency).
- * One line: productName|barcode|qty|unitPrice|totalPrice
+ * Line: productName|barcode|qty|unitPrice|totalPrice|lineDiscount|unitCost
  */
 public final class CartCodec {
 
@@ -28,7 +28,9 @@ public final class CartCodec {
                     .append(safe(line.getBarcode())).append(SEP)
                     .append(safe(line.getQty())).append(SEP)
                     .append(safe(line.getUnitPrice())).append(SEP)
-                    .append(safe(line.getTotalPrice()));
+                    .append(safe(line.getTotalPrice())).append(SEP)
+                    .append(safe(emptyZero(line.getLineDiscount()))).append(SEP)
+                    .append(safe(emptyZero(line.getUnitCost())));
         }
         return sb.toString();
     }
@@ -53,9 +55,15 @@ public final class CartCodec {
             item.setQty(parts[2]);
             item.setUnitPrice(parts[3]);
             item.setTotalPrice(parts[4]);
+            item.setLineDiscount(parts.length > 5 ? parts[5] : "0");
+            item.setUnitCost(parts.length > 6 ? parts[6] : "0");
             lines.add(item);
         }
         return lines;
+    }
+
+    private static String emptyZero(String value) {
+        return value == null || value.trim().isEmpty() ? "0" : value;
     }
 
     private static String safe(String value) {

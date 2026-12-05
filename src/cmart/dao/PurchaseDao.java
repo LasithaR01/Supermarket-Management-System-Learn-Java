@@ -34,7 +34,8 @@ public class PurchaseDao {
 
     public void insertLine(int poId, String barcode, String productName, String qty, String unitCost)
             throws SQLException {
-        String sql = "INSERT INTO purchase_order_line (po_id, barcode, product_name, qty, unit_cost) VALUES (?,?,?,?,?)";
+        String sql = "INSERT INTO purchase_order_line (po_id, barcode, product_name, qty, unit_cost, qty_received) "
+                + "VALUES (?,?,?,?,?,'0')";
         Connection con = requireConnection();
         PreparedStatement ps = null;
         try {
@@ -62,8 +63,12 @@ public class PurchaseDao {
         return queryOrders(sql);
     }
 
+    /**
+     * Line: barcode, product_name, qty, unit_cost, qty_received, line_id
+     */
     public List<Object[]> findLines(int poId) throws SQLException {
-        String sql = "SELECT barcode, product_name, qty, unit_cost FROM purchase_order_line WHERE po_id = ?";
+        String sql = "SELECT barcode, product_name, qty, unit_cost, IFNULL(qty_received,'0'), line_id "
+                + "FROM purchase_order_line WHERE po_id = ?";
         List<Object[]> list = new ArrayList<Object[]>();
         Connection con = requireConnection();
         PreparedStatement ps = null;
@@ -73,11 +78,28 @@ public class PurchaseDao {
             ps.setInt(1, poId);
             rs = ps.executeQuery();
             while (rs.next()) {
-                list.add(new Object[] { rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4) });
+                list.add(new Object[] {
+                    rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                    rs.getString(5), Integer.valueOf(rs.getInt(6))
+                });
             }
             return list;
         } finally {
             DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    public void updateLineReceived(int lineId, String qtyReceived) throws SQLException {
+        String sql = "UPDATE purchase_order_line SET qty_received = ? WHERE line_id = ?";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setString(1, qtyReceived);
+            ps.setInt(2, lineId);
+            ps.executeUpdate();
+        } finally {
+            DaoSupport.close(null, ps, con);
         }
     }
 

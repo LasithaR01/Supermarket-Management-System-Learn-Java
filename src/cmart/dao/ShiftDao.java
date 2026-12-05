@@ -1,10 +1,13 @@
 package cmart.dao;
 
 import cmart.db.ConnectionFactory;
+import cmart.util.ShiftWindow;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 public class ShiftDao {
 
@@ -83,18 +86,28 @@ public class ShiftDao {
         }
     }
 
+    /**
+     * Sum paid/partial sales with {@code created_at} between openedAt and now.
+     */
     public double sumPaidSalesSince(String openedAt) throws SQLException {
-        // Approximate cash intake: paid bills since shift open (Balance can be change given)
-        String sql = "SELECT Total_Bill, Balance, Status FROM sales WHERE saleid > 0";
+        String now = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+        String sql = "SELECT Total_Bill, Status, created_at FROM sales "
+                + "WHERE created_at >= ? AND created_at <= ?";
         Connection con = requireConnection();
         PreparedStatement ps = null;
         ResultSet rs = null;
         double sum = 0;
         try {
             ps = con.prepareStatement(sql);
+            ps.setString(1, openedAt);
+            ps.setString(2, now);
             rs = ps.executeQuery();
             while (rs.next()) {
                 String status = rs.getString("Status");
+                String created = String.valueOf(rs.getTimestamp("created_at"));
+                if (!ShiftWindow.inWindow(created, openedAt, now)) {
+                    continue;
+                }
                 if ("Paid".equalsIgnoreCase(status) || "Partial".equalsIgnoreCase(status)) {
                     try {
                         sum += Double.parseDouble(rs.getString("Total_Bill"));

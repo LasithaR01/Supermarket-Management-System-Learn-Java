@@ -13,6 +13,9 @@ public class Sale {
     private String discountAmount;
     private String payMethod;
     private String taxAmount;
+    private String paidAmount;
+    private String cashier;
+    private String createdAt;
 
     public String getSaleId() { return saleId; }
     public void setSaleId(String saleId) { this.saleId = saleId; }
@@ -36,4 +39,10 @@ public class Sale {
     public void setPayMethod(String payMethod) { this.payMethod = payMethod; }
     public String getTaxAmount() { return taxAmount; }
     public void setTaxAmount(String taxAmount) { this.taxAmount = taxAmount; }
+    public String getPaidAmount() { return paidAmount; }
+    public void setPaidAmount(String paidAmount) { this.paidAmount = paidAmount; }
+    public String getCashier() { return cashier; }
+    public void setCashier(String cashier) { this.cashier = cashier; }
+    public String getCreatedAt() { return createdAt; }
+    public void setCreatedAt(String createdAt) { this.createdAt = createdAt; }
 }

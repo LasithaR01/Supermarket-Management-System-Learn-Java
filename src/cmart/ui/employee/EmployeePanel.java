@@ -16,11 +16,15 @@ import cmart.model.Employee;
 import cmart.model.PartyFilter;
 import cmart.service.EmployeeService;
 
+import java.awt.FlowLayout;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Vector;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 /**
@@ -30,6 +34,7 @@ import javax.swing.table.DefaultTableModel;
 public class EmployeePanel extends javax.swing.JPanel {
 
     private final EmployeeService employeeService = new EmployeeService();
+    private JTextField appUserIdField;
 
     /**
      * Creates new form customer
@@ -37,8 +42,22 @@ public class EmployeePanel extends javax.swing.JPanel {
     public EmployeePanel() {
         
         initComponents();
+        installUserLink();
         tb_load();
         stylePanel();
+    }
+
+    private void installUserLink() {
+        appUserIdField = new JTextField(6);
+        appUserIdField.setToolTipText("Optional app_user id for login link");
+        JPanel extras = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
+        extras.setOpaque(false);
+        extras.add(new JLabel("App user id"));
+        extras.add(appUserIdField);
+        add(extras, java.awt.BorderLayout.PAGE_END);
+        jTable1.setModel(new DefaultTableModel(new Object[][] {},
+                new String[] {"ID", "Employee", "Phone", "Main Address", "Temp Address", "Bank", "City",
+                        "Person", "Contact", "Contact Phone", "Email", "Online", "User id"}));
     }
 
   public void tb_load(){
@@ -67,6 +86,7 @@ public class EmployeePanel extends javax.swing.JPanel {
           v.add(emp.getPersonPhone());
           v.add(emp.getEmail());
           v.add(emp.getOnline());
+          v.add(emp.getAppUserId() == null ? "" : String.valueOf(emp.getAppUserId()));
           dt.addRow(v);
       }
   }
@@ -85,6 +105,18 @@ public class EmployeePanel extends javax.swing.JPanel {
       emp.setPersonPhone(cp_tp.getText().trim());
       emp.setEmail(cp_email.getText().trim());
       emp.setOnline(cp_online.getText().trim());
+      if (appUserIdField != null) {
+          String raw = appUserIdField.getText() == null ? "" : appUserIdField.getText().trim();
+          if (raw.length() == 0) {
+              emp.setAppUserId(null);
+          } else {
+              try {
+                  emp.setAppUserId(Integer.valueOf(Integer.parseInt(raw)));
+              } catch (NumberFormatException e) {
+                  throw new IllegalArgumentException("App user id must be a number.");
+              }
+          }
+      }
       return emp;
   }
 
@@ -100,6 +132,9 @@ public class EmployeePanel extends javax.swing.JPanel {
       cp_tp.setText(emp.getPersonPhone());
       cp_email.setText(emp.getEmail());
       cp_online.setText(emp.getOnline());
+      if (appUserIdField != null) {
+          appUserIdField.setText(emp.getAppUserId() == null ? "" : String.valueOf(emp.getAppUserId()));
+      }
   }
     
  public void serch(){
@@ -492,10 +527,19 @@ public class EmployeePanel extends javax.swing.JPanel {
     }//GEN-LAST:event_c_search_tblKeyReleased
 
     private void jTable1MouseClicked(java.awt.event.MouseEvent evt) {//GEN-FIRST:event_jTable1MouseClicked
-        // mouse clk & get data to textfeld
-
-        
-
+        int r = jTable1.getSelectedRow();
+        if (r < 0) {
+            return;
+        }
+        try {
+            Employee emp = employeeService.getById(String.valueOf(jTable1.getValueAt(r, 0)));
+            if (emp != null) {
+                c_search.setText(emp.getId());
+                writeForm(emp);
+            }
+        } catch (SQLException e) {
+            JOptionPane.showMessageDialog(this, e.getMessage());
+        }
     }//GEN-LAST:event_jTable1MouseClicked
 
     private void c_search_tblActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_c_search_tblActionPerformed

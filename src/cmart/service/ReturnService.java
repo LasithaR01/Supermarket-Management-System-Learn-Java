@@ -67,4 +67,9 @@ public class ReturnService {
         SessionContext.require(Permission.REFUND);
         return returnDao.findByInvoice(inid.trim());
     }
+
+    public List<String[]> recentHistory(int limit) throws SQLException {
+        SessionContext.require(Permission.REFUND);
+        return returnDao.findRecent(limit);
+    }
 }

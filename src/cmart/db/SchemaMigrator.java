@@ -21,7 +21,8 @@ public final class SchemaMigrator {
     private static final String[] EXPECTED_TABLES = {
         "app_user", "app_setting", "security_audit", "app_error_log", "backup_log",
         "customer", "supplier", "employee", "product", "sales", "sale_return",
-        "cashier_shift", "purchase_order", "held_sale"
+        "cashier_shift", "purchase_order", "held_sale",
+        "stock_adjustment", "expense", "customer_payment", "attendance"
     };
 
     private SchemaMigrator() {
@@ -211,6 +212,73 @@ public final class SchemaMigrator {
                 st.execute("ALTER TABLE `app_error_log` MODIFY COLUMN `detail` MEDIUMTEXT");
             } catch (SQLException ignored) {
             }
+
+            // Wave 1+2 store ops
+            ensureColumn(st, "sales", "paid_amount", "VARCHAR(20) NOT NULL DEFAULT '0'");
+            ensureColumn(st, "sales", "cashier", "VARCHAR(50) NOT NULL DEFAULT ''");
+            ensureColumn(st, "sales", "created_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP");
+            ensureColumn(st, "customer", "credit_balance", "VARCHAR(20) NOT NULL DEFAULT '0'");
+            ensureColumn(st, "product", "category", "VARCHAR(60) NOT NULL DEFAULT ''");
+            ensureColumn(st, "product", "cost_price", "VARCHAR(20) NOT NULL DEFAULT '0'");
+            ensureColumn(st, "product", "expiry_date", "VARCHAR(20) NOT NULL DEFAULT ''");
+            ensureColumn(st, "cart", "line_discount", "VARCHAR(20) NOT NULL DEFAULT '0'");
+            ensureColumn(st, "cart", "unit_cost", "VARCHAR(20) NOT NULL DEFAULT '0'");
+
+            st.execute(
+                    "CREATE TABLE IF NOT EXISTS `customer_payment` ("
+                            + "`payment_id` INT NOT NULL AUTO_INCREMENT,"
+                            + "`customer_id` VARCHAR(20) NOT NULL,"
+                            + "`invoice_id` VARCHAR(20) NOT NULL DEFAULT '',"
+                            + "`amount` VARCHAR(20) NOT NULL,"
+                            + "`pay_method` VARCHAR(20) NOT NULL DEFAULT 'CASH',"
+                            + "`note` VARCHAR(120) NOT NULL DEFAULT '',"
+                            + "`created_by` VARCHAR(50) NOT NULL DEFAULT '',"
+                            + "`created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                            + "PRIMARY KEY (`payment_id`)"
+                            + ") ENGINE=InnoDB DEFAULT CHARSET=utf8");
+
+            st.execute(
+                    "CREATE TABLE IF NOT EXISTS `stock_adjustment` ("
+                            + "`adjust_id` INT NOT NULL AUTO_INCREMENT,"
+                            + "`barcode` VARCHAR(50) NOT NULL,"
+                            + "`product_name` VARCHAR(80) NOT NULL DEFAULT '',"
+                            + "`qty_delta` VARCHAR(20) NOT NULL,"
+                            + "`reason` VARCHAR(40) NOT NULL,"
+                            + "`note` VARCHAR(120) NOT NULL DEFAULT '',"
+                            + "`created_by` VARCHAR(50) NOT NULL DEFAULT '',"
+                            + "`created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                            + "PRIMARY KEY (`adjust_id`)"
+                            + ") ENGINE=InnoDB DEFAULT CHARSET=utf8");
+
+            st.execute(
+                    "CREATE TABLE IF NOT EXISTS `expense` ("
+                            + "`expense_id` INT NOT NULL AUTO_INCREMENT,"
+                            + "`expense_date` VARCHAR(20) NOT NULL,"
+                            + "`category` VARCHAR(60) NOT NULL,"
+                            + "`amount` VARCHAR(20) NOT NULL,"
+                            + "`note` VARCHAR(120) NOT NULL DEFAULT '',"
+                            + "`created_by` VARCHAR(50) NOT NULL DEFAULT '',"
+                            + "`created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                            + "PRIMARY KEY (`expense_id`)"
+                            + ") ENGINE=InnoDB DEFAULT CHARSET=utf8");
+
+            // Wave 3 desktop polish
+            ensureColumn(st, "product", "pack_size", "VARCHAR(20) NOT NULL DEFAULT '1'");
+            ensureColumn(st, "product", "taxable", "TINYINT(1) NOT NULL DEFAULT 1");
+            ensureColumn(st, "purchase_order_line", "qty_received", "VARCHAR(20) NOT NULL DEFAULT '0'");
+            ensureColumn(st, "employee", "app_user_id", "INT NULL DEFAULT NULL");
+
+            st.execute(
+                    "CREATE TABLE IF NOT EXISTS `attendance` ("
+                            + "`attendance_id` INT NOT NULL AUTO_INCREMENT,"
+                            + "`employee_id` VARCHAR(20) NOT NULL,"
+                            + "`employee_name` VARCHAR(80) NOT NULL DEFAULT '',"
+                            + "`username` VARCHAR(50) NOT NULL DEFAULT '',"
+                            + "`clock_in` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+                            + "`clock_out` TIMESTAMP NULL DEFAULT NULL,"
+                            + "`note` VARCHAR(120) NOT NULL DEFAULT '',"
+                            + "PRIMARY KEY (`attendance_id`)"
+                            + ") ENGINE=InnoDB DEFAULT CHARSET=utf8");
 
             recordMigrateStamp(con);
         } finally {

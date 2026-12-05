@@ -29,30 +29,73 @@ import javax.swing.table.JTableHeader;
 
 /**
  * Shared colors and fonts so every screen looks like one app.
+ * Colors are mutable so light/dark theme can swap tokens at runtime.
  */
 public final class UiTheme {
 
-    public static final Color SIDEBAR = new Color(0x143D2C);
-    public static final Color NAV_ACTIVE = new Color(0x2D6A4F);
-    public static final Color PAGE = new Color(0xF3F7F4);
-    public static final Color CARD = Color.WHITE;
-    public static final Color LINE = new Color(0xD5DDD8);
-    public static final Color TEXT = new Color(0x1F2933);
-    public static final Color MUTED = new Color(0x5C6B73);
-    public static final Color PRIMARY = new Color(0x1B7F4E);
-    public static final Color INFO = new Color(0x1D6A9C);
-    public static final Color DANGER = new Color(0xB23A3A);
-    public static final Color NEUTRAL = new Color(0x3D5A4C);
-    public static final Color HEADER = new Color(0x1B4332);
-    public static final Color STRIPE = new Color(0xF4FAF6);
-    public static final Color SELECT = new Color(0xD8F3DC);
+    public static Color SIDEBAR = new Color(0x143D2C);
+    public static Color NAV_ACTIVE = new Color(0x2D6A4F);
+    public static Color PAGE = new Color(0xF3F7F4);
+    public static Color CARD = Color.WHITE;
+    public static Color LINE = new Color(0xD5DDD8);
+    public static Color TEXT = new Color(0x1F2933);
+    public static Color MUTED = new Color(0x5C6B73);
+    public static Color PRIMARY = new Color(0x1B7F4E);
+    public static Color INFO = new Color(0x1D6A9C);
+    public static Color DANGER = new Color(0xB23A3A);
+    public static Color NEUTRAL = new Color(0x3D5A4C);
+    public static Color HEADER = new Color(0x1B4332);
+    public static Color STRIPE = new Color(0xF4FAF6);
+    public static Color SELECT = new Color(0xD8F3DC);
 
     public static final Font FONT = new Font("Segoe UI", Font.PLAIN, 14);
     public static final Font FONT_BOLD = new Font("Segoe UI", Font.BOLD, 14);
     /** Panels marked with this keep the layout and colors set for the running app. */
     public static final String KEEP = "run.keep";
 
+    private static boolean dark;
+
     private UiTheme() {
+    }
+
+    public static boolean isDark() {
+        return dark;
+    }
+
+    public static void applyThemeMode(boolean useDark) {
+        dark = useDark;
+        if (useDark) {
+            SIDEBAR = new Color(0x0F241C);
+            NAV_ACTIVE = new Color(0x1B4332);
+            PAGE = new Color(0x121A17);
+            CARD = new Color(0x1B2622);
+            LINE = new Color(0x2F3E38);
+            TEXT = new Color(0xE8F0EC);
+            MUTED = new Color(0x9BB0A6);
+            PRIMARY = new Color(0x3DDC97);
+            INFO = new Color(0x5BA4D9);
+            DANGER = new Color(0xE06C6C);
+            NEUTRAL = new Color(0x3D5A4C);
+            HEADER = new Color(0x0F241C);
+            STRIPE = new Color(0x16211D);
+            SELECT = new Color(0x244C3A);
+        } else {
+            SIDEBAR = new Color(0x143D2C);
+            NAV_ACTIVE = new Color(0x2D6A4F);
+            PAGE = new Color(0xF3F7F4);
+            CARD = Color.WHITE;
+            LINE = new Color(0xD5DDD8);
+            TEXT = new Color(0x1F2933);
+            MUTED = new Color(0x5C6B73);
+            PRIMARY = new Color(0x1B7F4E);
+            INFO = new Color(0x1D6A9C);
+            DANGER = new Color(0xB23A3A);
+            NEUTRAL = new Color(0x3D5A4C);
+            HEADER = new Color(0x1B4332);
+            STRIPE = new Color(0xF4FAF6);
+            SELECT = new Color(0xD8F3DC);
+        }
+        install();
     }
 
     public static void install() {

@@ -29,6 +29,9 @@ public class SettingService {
         map.put(SettingKeys.CURRENCY_SYMBOL, "Rs");
         map.put(SettingKeys.ALLOW_NEGATIVE_STOCK, "false");
         map.put(SettingKeys.STOCK_LOW_THRESHOLD, "5");
+        map.put(SettingKeys.UI_THEME, "light");
+        map.put(SettingKeys.UI_SECOND_DISPLAY, "false");
+        map.put(SettingKeys.ONBOARDING_DONE, "false");
         DEFAULTS = Collections.unmodifiableMap(map);
     }
 
@@ -101,7 +104,14 @@ public class SettingService {
                 throw new IllegalArgumentException(key + " must be a number");
             }
         }
-        if (SettingKeys.TAX_ENABLED.equals(key) || SettingKeys.ALLOW_NEGATIVE_STOCK.equals(key)) {
+        if (SettingKeys.UI_THEME.equals(key)) {
+            String theme = value.toLowerCase();
+            if (!"light".equals(theme) && !"dark".equals(theme)) {
+                throw new IllegalArgumentException("Theme must be light or dark");
+            }
+        }
+        if (SettingKeys.TAX_ENABLED.equals(key) || SettingKeys.ALLOW_NEGATIVE_STOCK.equals(key)
+                || SettingKeys.UI_SECOND_DISPLAY.equals(key) || SettingKeys.ONBOARDING_DONE.equals(key)) {
             if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
                 throw new IllegalArgumentException(key + " must be true or false");
             }

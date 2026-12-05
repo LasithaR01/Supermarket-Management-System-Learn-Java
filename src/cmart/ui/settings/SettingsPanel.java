@@ -6,6 +6,7 @@ import cmart.security.SessionContext;
 import cmart.service.AuthService;
 import cmart.service.SettingService;
 import cmart.ui.theme.UiTheme;
+import cmart.util.ThemeMode;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Font;
@@ -49,6 +50,8 @@ public class SettingsPanel extends JPanel {
     private final JTextField lowStockField = new JTextField(8);
     private final JCheckBox taxEnabledBox = new JCheckBox("Enable tax on bills");
     private final JCheckBox allowNegativeStockBox = new JCheckBox("Allow selling below stock (not recommended)");
+    private final JCheckBox darkThemeBox = new JCheckBox("Dark theme");
+    private final JCheckBox secondDisplayBox = new JCheckBox("Open customer second display from Sales");
 
     private final JLabel recoveryStatus = new JLabel(" ");
     private final JPasswordField accountPasswordField = new JPasswordField(18);
@@ -193,6 +196,10 @@ public class SettingsPanel extends JPanel {
         card.add(taxEnabledBox, gc);
         gc.gridy = row++;
         card.add(allowNegativeStockBox, gc);
+        gc.gridy = row++;
+        card.add(darkThemeBox, gc);
+        gc.gridy = row++;
+        card.add(secondDisplayBox, gc);
 
         JButton save = new JButton("Save shop settings");
         save.setFont(new Font("Segoe UI", Font.BOLD, 14));
@@ -229,6 +236,8 @@ public class SettingsPanel extends JPanel {
         lowStockField.setEditable(enabled);
         taxEnabledBox.setEnabled(enabled);
         allowNegativeStockBox.setEnabled(enabled);
+        darkThemeBox.setEnabled(enabled);
+        secondDisplayBox.setEnabled(enabled);
     }
 
     private int addRow(JPanel form, GridBagConstraints gc, int row, String caption, java.awt.Component field) {
@@ -364,6 +373,8 @@ public class SettingsPanel extends JPanel {
             lowStockField.setText(all.get(SettingKeys.STOCK_LOW_THRESHOLD));
             taxEnabledBox.setSelected(Boolean.parseBoolean(all.get(SettingKeys.TAX_ENABLED)));
             allowNegativeStockBox.setSelected(Boolean.parseBoolean(all.get(SettingKeys.ALLOW_NEGATIVE_STOCK)));
+            darkThemeBox.setSelected(ThemeMode.isDark(all.get(SettingKeys.UI_THEME)));
+            secondDisplayBox.setSelected(Boolean.parseBoolean(all.get(SettingKeys.UI_SECOND_DISPLAY)));
         } catch (SQLException e) {
             JOptionPane.showMessageDialog(this, "Could not load settings: " + e.getMessage());
         }
@@ -383,9 +394,12 @@ public class SettingsPanel extends JPanel {
         values.put(SettingKeys.STOCK_LOW_THRESHOLD, lowStockField.getText());
         values.put(SettingKeys.TAX_ENABLED, String.valueOf(taxEnabledBox.isSelected()));
         values.put(SettingKeys.ALLOW_NEGATIVE_STOCK, String.valueOf(allowNegativeStockBox.isSelected()));
+        values.put(SettingKeys.UI_THEME, darkThemeBox.isSelected() ? ThemeMode.DARK : ThemeMode.LIGHT);
+        values.put(SettingKeys.UI_SECOND_DISPLAY, String.valueOf(secondDisplayBox.isSelected()));
         try {
             settingService.save(values);
-            JOptionPane.showMessageDialog(this, "Shop settings saved. Re-open Home to refresh the shop name.");
+            UiTheme.applyThemeMode(darkThemeBox.isSelected());
+            JOptionPane.showMessageDialog(this, "Shop settings saved. Re-open screens to refresh theme/name.");
         } catch (IllegalArgumentException e) {
             JOptionPane.showMessageDialog(this, e.getMessage());
         } catch (SecurityException e) {

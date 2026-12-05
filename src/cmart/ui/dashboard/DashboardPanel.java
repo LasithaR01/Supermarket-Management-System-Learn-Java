@@ -21,6 +21,7 @@ import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 
@@ -37,6 +38,7 @@ public class DashboardPanel extends JPanel {
     private final JLabel card3 = new JLabel("-");
     private final JTextArea details = new JTextArea(12, 40);
     private final JLabel titleLabel = new JLabel("Dashboard");
+    private final JPanel chartPanel = new JPanel(new GridLayout(0, 1, 4, 4));
     private JButton backupButton;
 
     public DashboardPanel() {
@@ -52,7 +54,14 @@ public class DashboardPanel extends JPanel {
         cards.add(card(card1));
         cards.add(card(card2));
         cards.add(card(card3));
-        add(cards, BorderLayout.PAGE_START);
+
+        chartPanel.setOpaque(false);
+        chartPanel.setBorder(BorderFactory.createTitledBorder("Snapshot bars"));
+        JPanel north = new JPanel(new BorderLayout(0, 8));
+        north.setOpaque(false);
+        north.add(cards, BorderLayout.NORTH);
+        north.add(chartPanel, BorderLayout.CENTER);
+        add(north, BorderLayout.PAGE_START);
 
         details.setEditable(false);
         details.setFont(new Font("Segoe UI", Font.PLAIN, 13));
@@ -127,10 +136,13 @@ public class DashboardPanel extends JPanel {
     }
 
     private void refreshOwner() throws Exception {
-        card1.setText("Recent paid sales: " + dashboardService.recentSalesTotal());
-        card2.setText("Unpaid / partial bills: " + dashboardService.duesCount());
+        double sales = dashboardService.recentSalesTotal();
+        int dues = dashboardService.duesCount();
         List<Product> low = dashboardService.lowStock();
+        card1.setText("Recent paid sales: " + sales);
+        card2.setText("Unpaid / partial bills: " + dues);
         card3.setText("Low stock items: " + low.size());
+        rebuildCharts(sales, dues, low.size(), dashboardService.topProducts(5));
         StringBuilder sb = new StringBuilder();
         sb.append("Top products by qty sold\n");
         for (String[] row : dashboardService.topProducts(8)) {
@@ -142,6 +154,46 @@ public class DashboardPanel extends JPanel {
         }
         appendSecurityAudit(sb);
         details.setText(sb.toString());
+    }
+
+    private void rebuildCharts(double salesVal, int unpaid, int lowStock, List<String[]> top) {
+        chartPanel.removeAll();
+        chartPanel.add(barRow("Today/recent sales", (int) Math.min(100, salesVal), 100));
+        chartPanel.add(barRow("Unpaid count", unpaid, Math.max(unpaid, 10)));
+        chartPanel.add(barRow("Low stock", lowStock, Math.max(lowStock, 10)));
+        if (top != null) {
+            double maxQty = 1;
+            for (String[] row : top) {
+                try {
+                    maxQty = Math.max(maxQty, Double.parseDouble(row[1]));
+                } catch (Exception ignored) {
+                }
+            }
+            for (String[] row : top) {
+                double qty = 0;
+                try {
+                    qty = Double.parseDouble(row[1]);
+                } catch (Exception ignored) {
+                }
+                chartPanel.add(barRow(row[0], (int) qty, (int) maxQty));
+            }
+        }
+        chartPanel.revalidate();
+        chartPanel.repaint();
+    }
+
+    private JPanel barRow(String label, int value, int max) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setOpaque(false);
+        JLabel name = new JLabel(label);
+        name.setFont(new Font("Segoe UI", Font.PLAIN, 12));
+        JProgressBar bar = new JProgressBar(0, Math.max(1, max));
+        bar.setValue(Math.max(0, value));
+        bar.setString(String.valueOf(value));
+        bar.setStringPainted(true);
+        row.add(name, BorderLayout.WEST);
+        row.add(bar, BorderLayout.CENTER);
+        return row;
     }
 
     private void refreshSuperAdmin() throws Exception {

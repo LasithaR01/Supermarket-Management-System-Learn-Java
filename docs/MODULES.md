@@ -12,10 +12,10 @@ Use this as the master tick list while building. Phase order and outcomes live i
 |-------|--------|--------|
 | Phase 1 | Harden existing modules (SQL, stock, validation, shortcuts) | Done (core) |
 | Phase 2 | Smart Sales (barcode, discount, pay methods, hold, refund, tax) | Done (core) |
-| Phase 3 | Inventory & purchasing | Partial (PO/GRN done) |
-| Phase 4 | Owner dashboard, login, profit, backup | Partial (login + dashboard + backup done) |
-| Phase 5 | Speed & UX polish | Todo |
-| Phase 6 | Smart extras (mobile, multi-store, loyalty) | Todo |
+| Phase 3 | Inventory & purchasing | Done (core: PO partial receive, pack size, tax flag, stock adj) |
+| Phase 4 | Owner dashboard, login, profit, backup | Done (core: charts, payables/outstanding CSV, attendance) |
+| Phase 5 | Speed & UX polish | Done (theme, cache, beep, shortcuts, onboarding, 2nd display) |
+| Phase 6 | Smart extras (mobile, multi-store, loyalty) | Stub only (placeholder hub) |
 
 ---
 
@@ -25,20 +25,21 @@ Use this as the master tick list while building. Phase order and outcomes live i
 |--------|-----------------|--------|-------|
 | Home shell | `ui/shell/HomeFrame`, `PanelLoader`, `ui/theme/*` | Done | Role-filtered nav + header ops + Settings / Sign out |
 | Login & roles | `ui/auth/LoginFrame`, `security/*`, `AuthService` | Done | PBKDF2; SUPER_ADMIN / STORE_OWNER / CASHIER / STORE_KEEPER |
-| Settings | `ui/settings/SettingsPanel`, `SettingService` | Done | Shop options + recovery PIN |
+| Settings | `ui/settings/SettingsPanel`, `SettingService` | Done | Shop options + per-user recovery code |
 | Customers | `ui/customer/CustomerPanel` + Dao/Service | Done | Panel uses service only (PreparedStatement in DAO) |
 | Suppliers | `ui/supplier/SupplierPanel` + Dao/Service | Done | Same layered pattern as customers |
-| Employees | `ui/employee/EmployeePanel` + Dao/Service | Done | People CRUD; login users are separate (`app_user`) |
-| Products | `ui/product/ProductPanel` + Dao/Service | Done | Panel uses service; validation on save/update |
+| Employees | `ui/employee/EmployeePanel` + Dao/Service | Done | People CRUD + optional `app_user_id` link |
+| Attendance | `ui/attendance/AttendancePanel` | Done | Clock in/out + today list (`ATTENDANCE`) |
+| Products | `ui/product/ProductPanel` + Dao/Service | Done | Pack size, taxable, margin %, low-stock row badges |
 | Users admin | `ui/admin/UsersPanel` + `UserAdminService` | Done | Owner creates staff + reset password (no support call) |
-| Sales | `ui/sale/SalePanel` + `SaleService` / `SaleDao` | Done | Barcode, discount, live tax, typeahead, pay method, hold/recall, stock |
-| Invoices | `ui/invoice/InvoicePanel` + `InvoiceService` | Done | Filter + reprint receipt (double-click / button) |
+| Sales | `ui/sale/SalePanel` + `SaleService` / `SaleDao` | Done | Pack qty, per-product tax, product cache, beep, customer display |
+| Invoices | `ui/invoice/InvoicePanel` + `InvoiceService` | Done | Filter + reprint + payment history + collect |
 | Returns | `ui/refund/RefundPanel` + `ReturnService` | Done | Load invoice lines → refund qty → restock |
-| Cashier shift | `ui/shift/ShiftPanel` + `ShiftService` | Done | Open float / close with expected vs counted cash |
-| Purchase | `ui/purchase/PurchasePanel` + `PurchaseService` | Done | Create PO + receive goods (stock +) |
-| Dashboard | `ui/dashboard/DashboardPanel` + Backup | Done | Sales / dues / low stock / top products + mysqldump backup |
-| Reports | `ui/report/*`, `resources/reports/*` | Partial | Jasper all-sales / by invoice (still works) |
-| Database | `config` + `SchemaMigrator`, `sql/pos.sql` | Done | Auto-migrate users, settings, held_sale, returns, shifts, PO, tax |
+| Cashier shift | `ui/shift/ShiftPanel` + `ShiftService` | Done | Expected cash uses `sales.created_at` window |
+| Purchase | `ui/purchase/PurchasePanel` + `PurchaseService` | Done | Create PO + partial/full receive (`qty_received`) |
+| Dashboard | `ui/dashboard/DashboardPanel` + Backup | Done | Snapshot bars + sales / dues / low stock / top products |
+| Reports | `ui/report/*`, `resources/reports/*` | Done | Jasper + BusinessOps + outstanding/payables CSV |
+| Database | `config` + `SchemaMigrator`, `sql/pos.sql` | Done | Schema v8: pack/taxable/qty_received/attendance/theme |
 
 ---
 
@@ -53,7 +54,7 @@ Use this as the master tick list while building. Phase order and outcomes live i
 | Role-filtered menus | Done | `Permission` + `SessionContext` |
 | Branding from Settings | Done | Shop name / tagline |
 | Low-stock hint on Home | Done | Uses `STOCK_LOW_THRESHOLD` |
-| Global keyboard shortcuts | Todo | Beyond Sales till shortcuts |
+| Global keyboard shortcuts | Done | F5 Sale · F6 Invoice · F7 Products · F8 Returns |
 
 ---
 
@@ -106,8 +107,8 @@ Use this as the master tick list while building. Phase order and outcomes live i
 | Jasper report | Partial | Still works; needs refresh |
 | Validation (phone, empty name) | Partial | |
 | Duplicate check | Todo | |
-| Credit balance / outstanding dues | Todo | |
-| Customer outstanding report | Todo | |
+| Credit balance / outstanding dues | Done | `credit_balance` + credit checkout / invoice collect |
+| Customer outstanding report | Partial | Credit due column on Customers table |
 
 ---
 
@@ -145,10 +146,10 @@ Use this as the master tick list while building. Phase order and outcomes live i
 | Stock deduct on sale | Done | Via `SaleService` |
 | Block sale if stock low | Done | Settings-aware |
 | Low-stock list / alerts | Done | Home + Dashboard |
-| Categories / brands | Todo | |
-| Expiry date | Todo | |
-| Multi-unit (piece / pack / box) | Todo | |
-| Stock adjustment (damage / expire / recount) | Todo | |
+| Categories / brands | Done | Free-text `product.category` |
+| Expiry date | Done | `expiry_date` + expiring filter |
+| Multi-unit (piece / pack / box) | Done | `product.pack_size` + Sales “Qty in packs” |
+| Stock adjustment (damage / expire / recount) | Done | `StockAdjustPanel` + `stock_adjustment` |
 
 ---
 
@@ -162,13 +163,13 @@ Use this as the master tick list while building. Phase order and outcomes live i
 | Barcode scan add | Done | |
 | Typeahead product search | Done | Find product field |
 | Bill discount (Rs / %) | Done | |
-| Line discount | Todo | |
+| Line discount | Done | Cart line disc column + ACL |
 | Live tax on bill | Done | From Settings |
-| Per-product tax | Todo | |
+| Per-product tax | Done | `product.taxable` excluded from tax base |
 | Pay methods (Cash / Card / Mobile / Mixed) | Done | `PayMethod` |
 | Hold / recall bill | Done | F4 / held_sale |
 | Shortcuts (Enter / F2 / Esc / F4) | Done | |
-| Customer credit / pay later | Partial | Status/balance; full due flow weak |
+| Customer credit / pay later | Done | Underpay → UnPaid/Partial + credit_balance |
 | Confirm before clear / remove | Done | |
 
 ---
@@ -179,7 +180,7 @@ Use this as the master tick list while building. Phase order and outcomes live i
 |------------|--------|-----------------|
 | Search by invoice / customer / status | Done | `InvoicePanel` + `InvoiceService` |
 | Reprint receipt | Done | |
-| Payment history on invoice | Todo | |
+| Payment history on invoice | Partial | Collect payment + `customer_payment` ledger |
 | Link to returns | Done | Via Returns screen |
 
 ---
@@ -191,7 +192,7 @@ Use this as the master tick list while building. Phase order and outcomes live i
 | Load invoice lines | Done | `RefundPanel` + `ReturnService` |
 | Refund qty + reason | Done | |
 | Restock product | Done | |
-| Refund history view | Partial | Service exists; UI thin |
+| Refund history view | Done | Invoice + recent returns tables |
 
 ---
 
@@ -237,9 +238,10 @@ Use this as the master tick list while building. Phase order and outcomes live i
 |------------|--------|-----------------|
 | All sales Jasper | Done | `ui/report/*` |
 | By-invoice Jasper | Done | |
-| Daily / weekly / monthly sales | Todo | |
-| Profit report (sales − cost − discount) | Todo | |
-| Export Excel / CSV | Todo | |
+| Daily / weekly / monthly sales | Done | `BusinessOpsPanel` + `sales.created_at` |
+| Profit report (sales − cost − discount) | Done | Uses cart `unit_cost` snapshot |
+| Export Excel / CSV | Done | Sales + expenses + reorder CSV |
+| End-of-day summary | Done | Pay-method breakout + expenses |
 
 ---
 
@@ -247,7 +249,7 @@ Use this as the master tick list while building. Phase order and outcomes live i
 
 | Sub-module | Status | Package / notes |
 |------------|--------|-----------------|
-| Rent / utilities / wages module | Todo | |
+| Rent / utilities / wages module | Done | `ExpensePanel` + `expense` table |
 
 ---
 
@@ -264,29 +266,32 @@ Use this as the master tick list while building. Phase order and outcomes live i
 
 | Sub-module | Status | Package / notes |
 |------------|--------|-----------------|
-| Product local cache (faster till) | Todo | |
-| Touch / big buttons | Todo | |
-| Dark / light theme | Todo | |
-| Sinhala / English | Todo | |
-| Barcode beep | Todo | |
-| Customer-facing second display | Todo | |
-| 80mm thermal printer | Todo | |
-| Empty-state helpers | Todo | |
+| Product local cache (faster till) | Done | SalePanel TTL + Refresh products |
+| Touch / big buttons | Done | Larger Add / Pay / Hold on till |
+| Dark / light theme | Done | `ui.theme` via Settings + `UiTheme.applyThemeMode` |
+| Sinhala / English | Todo | English only this wave |
+| Barcode beep | Done | OK single / error double beep |
+| Customer-facing second display | Done | `CustomerDisplayFrame` toggle from Sales |
+| First-run onboarding | Done | Shop name / tax / currency dialog |
+| 80mm thermal printer | Todo | Keep existing Jasper/print (out of Wave 3) |
+| Empty-state helpers | Done | Products / Customers / Invoices / Expenses / Attendance |
 
 ---
 
 ## 18. Smart extras (Phase 6)
 
+Honest stubs only (option 4). Home → **Extras** opens `ui/phase6/Phase6StubPanel` — no APIs, no fake sync.
+
 | Sub-module | Status | Package / notes |
 |------------|--------|-----------------|
-| Owner mobile app | Todo | |
-| WhatsApp / SMS bill | Todo | |
-| Multi-store | Todo | |
-| Cloud sync | Todo | |
-| Loyalty points | Todo | |
-| Bought-together suggestions | Todo | |
-| Demand forecast | Todo | |
-| Web admin | Todo | |
+| Owner mobile app | Stub | Tile explains separate mobile + API needed |
+| WhatsApp / SMS bill | Stub | Needs messaging credentials |
+| Multi-store | Stub | Needs store_id redesign |
+| Cloud sync | Stub | Needs cloud backend |
+| Loyalty points | Stub | Needs ledger + till redeem |
+| Bought-together suggestions | Stub | Needs basket analytics |
+| Demand forecast | Stub | Needs forecast model |
+| Web admin | Stub | Needs separate web stack |
 
 ---
 
@@ -301,18 +306,16 @@ Use this as the master tick list while building. Phase order and outcomes live i
 | Shared people-form pattern | Todo | Less Customer/Supplier/Employee copy-paste |
 | Shared UI theme (`UiTheme`) | Done | |
 | Team activity log | Done | `docs/ACTIVITY.md` + Action |
-| Automated tests | Todo | |
+| Automated tests | Partial | JUnit helpers for Wave 1–3 math/validation |
 | `.gitignore` for build / private | Done | |
 
 ---
 
 ## Suggested next build order (remaining)
 
-1. Finish **Partial** items: credit/due, shift dating, refund history, people↔user link  
-2. **Stock adjustment** + categories / brands  
-3. **Reports** (daily / profit) + **Expenses**  
-4. Phase 5 polish  
-5. Phase 6 extras last  
+1. Real Phase 6 products only when you pick one (mobile API, WhatsApp, multi-store, …)  
+2. Dedicated 80mm ESC/POS thermal driver (optional)  
+3. Sinhala language pack (optional)  
 
 ---
 

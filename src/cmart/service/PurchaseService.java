@@ -4,6 +4,8 @@ import cmart.dao.PurchaseDao;
 import cmart.model.CartItem;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.Money;
+import cmart.util.ReceiveMath;
 import cmart.util.Validation;
 import java.sql.SQLException;
 import java.util.List;
@@ -42,6 +44,14 @@ public class PurchaseService {
         return purchaseDao.findAllOrders();
     }
 
+    public List<Object[]> listLines(int poId) throws SQLException {
+        SessionContext.require(Permission.PURCHASE);
+        return purchaseDao.findLines(poId);
+    }
+
+    /**
+     * Receive remaining qty on all lines (full receive of what's left).
+     */
     public void receive(int poId) throws SQLException {
         SessionContext.require(Permission.PURCHASE);
         List<Object[]> lines = purchaseDao.findLines(poId);
@@ -49,12 +59,67 @@ public class PurchaseService {
             throw new IllegalArgumentException("Purchase order has no lines.");
         }
         for (Object[] line : lines) {
-            double qty = Double.parseDouble(String.valueOf(line[2]));
-            if (qty <= 0) {
-                throw new IllegalArgumentException("Quantity must be greater than zero.");
+            double ordered = parse(line[2]);
+            double already = parse(line[4]);
+            double left = ReceiveMath.remaining(ordered, already);
+            if (left <= 0) {
+                continue;
             }
-            purchaseDao.increaseStockByBarcode(String.valueOf(line[0]), qty);
+            receiveLine(line, left);
+        }
+        closeIfComplete(poId);
+    }
+
+    /**
+     * Partial receive: apply {@code qty} to the selected line (by barcode match on open PO).
+     */
+    public void receivePartial(int poId, String barcode, double qty) throws SQLException {
+        SessionContext.require(Permission.PURCHASE);
+        if (qty <= 0) {
+            throw new IllegalArgumentException("Receive qty must be greater than zero.");
+        }
+        if (Validation.isBlank(barcode)) {
+            throw new IllegalArgumentException("Barcode is required.");
+        }
+        List<Object[]> lines = purchaseDao.findLines(poId);
+        Object[] match = null;
+        for (Object[] line : lines) {
+            if (barcode.equals(String.valueOf(line[0]))) {
+                match = line;
+                break;
+            }
+        }
+        if (match == null) {
+            throw new IllegalArgumentException("Line not found on this PO.");
+        }
+        receiveLine(match, qty);
+        closeIfComplete(poId);
+    }
+
+    private void receiveLine(Object[] line, double incoming) throws SQLException {
+        double ordered = parse(line[2]);
+        double already = parse(line[4]);
+        double newReceived = ReceiveMath.applyReceive(ordered, already, incoming);
+        int lineId = ((Integer) line[5]).intValue();
+        purchaseDao.increaseStockByBarcode(String.valueOf(line[0]), incoming);
+        purchaseDao.updateLineReceived(lineId, Money.format(newReceived));
+    }
+
+    private void closeIfComplete(int poId) throws SQLException {
+        List<Object[]> lines = purchaseDao.findLines(poId);
+        for (Object[] line : lines) {
+            if (!ReceiveMath.isFullyReceived(parse(line[2]), parse(line[4]))) {
+                return;
+            }
         }
         purchaseDao.markReceived(poId);
+    }
+
+    private static double parse(Object value) {
+        try {
+            return Double.parseDouble(String.valueOf(value));
+        } catch (Exception e) {
+            return 0;
+        }
     }
 }

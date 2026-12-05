@@ -26,7 +26,8 @@ public enum Role {
             Permission.REPORT,
             Permission.REFUND,
             Permission.SHIFT,
-            Permission.DASHBOARD
+            Permission.DASHBOARD,
+            Permission.ATTENDANCE
     )),
     STORE_KEEPER(EnumSet.of(
             Permission.HOME,
@@ -34,7 +35,8 @@ public enum Role {
             Permission.SUPPLIER,
             Permission.REPORT,
             Permission.PURCHASE,
-            Permission.DASHBOARD
+            Permission.DASHBOARD,
+            Permission.STOCK_ADJUST
     ));
 
     private final Set<Permission> permissions;

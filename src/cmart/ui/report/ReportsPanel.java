@@ -31,6 +31,7 @@ public class ReportsPanel extends javax.swing.JPanel {
      */
     public ReportsPanel() {
         initComponents();
+        add(new BusinessOpsPanel(), java.awt.BorderLayout.CENTER);
         stylePanel();
     }
 

@@ -32,7 +32,7 @@ public class ReturnDao {
     }
 
     public List<String[]> findByInvoice(String inid) throws SQLException {
-        String sql = "SELECT return_id, original_inid, barcode, product_name, qty, refund_amount, reason, created_by "
+        String sql = "SELECT return_id, original_inid, barcode, product_name, qty, refund_amount, reason, created_by, created_at "
                 + "FROM sale_return WHERE original_inid = ? ORDER BY return_id DESC";
         List<String[]> list = new ArrayList<String[]>();
         Connection con = requireConnection();
@@ -45,7 +45,32 @@ public class ReturnDao {
             while (rs.next()) {
                 list.add(new String[] {
                     rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
-                    rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8)
+                    rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
+                    String.valueOf(rs.getTimestamp(9))
+                });
+            }
+            return list;
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    public List<String[]> findRecent(int limit) throws SQLException {
+        String sql = "SELECT return_id, original_inid, barcode, product_name, qty, refund_amount, reason, created_by, created_at "
+                + "FROM sale_return ORDER BY return_id DESC LIMIT ?";
+        List<String[]> list = new ArrayList<String[]>();
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        try {
+            ps = con.prepareStatement(sql);
+            ps.setInt(1, Math.max(1, limit));
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                list.add(new String[] {
+                    rs.getString(1), rs.getString(2), rs.getString(3), rs.getString(4),
+                    rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
+                    String.valueOf(rs.getTimestamp(9))
                 });
             }
             return list;

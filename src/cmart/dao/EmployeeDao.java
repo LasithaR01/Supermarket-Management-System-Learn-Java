@@ -14,7 +14,7 @@ public class EmployeeDao {
 
     private static final String COLS =
             "eid, Employee_Name, Tp_Number, main_address, temp_address, bank, city, "
-                    + "person_name, contact_person, person_tp, email, online";
+                    + "person_name, contact_person, person_tp, email, online, app_user_id";
 
     public List<Employee> findAll() throws SQLException {
         return query("SELECT " + COLS + " FROM employee ORDER BY eid");
@@ -83,7 +83,8 @@ public class EmployeeDao {
 
     public void insert(Employee employee) throws SQLException {
         String sql = "INSERT INTO employee (Employee_Name, Tp_Number, main_address, temp_address, bank, city, "
-                + "person_name, contact_person, person_tp, email, online) VALUES (?,?,?,?,?,?,?,?,?,?,?)";
+                + "person_name, contact_person, person_tp, email, online, app_user_id) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)";
         Connection con = requireConnection();
         PreparedStatement ps = null;
         try {
@@ -97,13 +98,13 @@ public class EmployeeDao {
 
     public void update(Employee employee) throws SQLException {
         String sql = "UPDATE employee SET Employee_Name=?, Tp_Number=?, main_address=?, temp_address=?, bank=?, city=?, "
-                + "person_name=?, contact_person=?, person_tp=?, email=?, online=? WHERE eid=?";
+                + "person_name=?, contact_person=?, person_tp=?, email=?, online=?, app_user_id=? WHERE eid=?";
         Connection con = requireConnection();
         PreparedStatement ps = null;
         try {
             ps = con.prepareStatement(sql);
             bindWritable(ps, employee);
-            ps.setString(12, employee.getId());
+            ps.setString(13, employee.getId());
             ps.executeUpdate();
         } finally {
             DaoSupport.close(null, ps, con);
@@ -155,6 +156,11 @@ public class EmployeeDao {
         ps.setString(9, employee.getPersonPhone());
         ps.setString(10, employee.getEmail());
         ps.setString(11, employee.getOnline());
+        if (employee.getAppUserId() == null) {
+            ps.setNull(12, java.sql.Types.INTEGER);
+        } else {
+            ps.setInt(12, employee.getAppUserId().intValue());
+        }
     }
 
     private Employee map(ResultSet rs) throws SQLException {
@@ -171,6 +177,14 @@ public class EmployeeDao {
         e.setPersonPhone(safe(rs, "person_tp"));
         e.setEmail(safe(rs, "email"));
         e.setOnline(safe(rs, "online"));
+        try {
+            int uid = rs.getInt("app_user_id");
+            if (!rs.wasNull()) {
+                e.setAppUserId(Integer.valueOf(uid));
+            }
+        } catch (SQLException ignored) {
+            e.setAppUserId(null);
+        }
         return e;
     }
 

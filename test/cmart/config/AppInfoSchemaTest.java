@@ -7,13 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 /**
- * Schema label / version bumped when app_user recovery columns ship.
+ * Schema label / version bumped for Wave 3 desktop polish.
  */
 public class AppInfoSchemaTest {
 
     @Test
-    public void schemaVersionIncludesRecoveryMigration() {
-        assertEquals("6", AppInfo.SCHEMA_VERSION);
+    public void schemaVersionIsWave3() {
+        assertEquals("8", AppInfo.SCHEMA_VERSION);
     }
 
     @Test

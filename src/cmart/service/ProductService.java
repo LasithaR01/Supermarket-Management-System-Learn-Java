@@ -36,6 +36,18 @@ public class ProductService {
         return dao.findLowStock(threshold);
     }
 
+    public List<Product> listByCategory(String category) throws SQLException {
+        return dao.findByCategory(category);
+    }
+
+    public List<Product> listExpiringOnOrBefore(String yyyyMmDd) throws SQLException {
+        return dao.findExpiringOnOrBefore(yyyyMmDd);
+    }
+
+    public List<Product> reorderList(double threshold) throws SQLException {
+        return dao.findLowStock(threshold);
+    }
+
     public void save(Product product) throws SQLException {
         SessionContext.require(Permission.PRODUCT);
         validate(product, false);

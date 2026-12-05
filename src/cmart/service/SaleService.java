@@ -1,6 +1,7 @@
 package cmart.service;
 
 import cmart.config.SettingKeys;
+import cmart.dao.CustomerDao;
 import cmart.dao.HeldSaleDao;
 import cmart.dao.ProductDao;
 import cmart.dao.SaleDao;
@@ -11,6 +12,7 @@ import cmart.model.Sale;
 import cmart.model.SaleCheckoutRequest;
 import cmart.security.Permission;
 import cmart.security.SessionContext;
+import cmart.util.CreditRules;
 import cmart.util.Money;
 import java.sql.SQLException;
 import java.util.HashMap;
@@ -25,6 +27,7 @@ public class SaleService {
     private final ProductDao productDao = new ProductDao();
     private final SaleDao saleDao = new SaleDao();
     private final HeldSaleDao heldSaleDao = new HeldSaleDao();
+    private final CustomerDao customerDao = new CustomerDao();
     private final SettingService settingService = new SettingService();
 
     public String peekNextInvoiceNumber() throws SQLException {
@@ -99,13 +102,19 @@ public class SaleService {
         if (paid < 0) {
             throw new IllegalArgumentException("Paid amount can't be negative.");
         }
-        if (paid < billTotal) {
-            throw new IllegalArgumentException(
-                    "Paid amount (" + Money.format(paid) + ") is less than bill total ("
-                            + Money.format(billTotal) + ").");
+        boolean credit = CreditRules.isCreditSale(billTotal, paid);
+        if (credit && (request.getCustomerId() == null || request.getCustomerId().trim().isEmpty())) {
+            throw new IllegalArgumentException("Select a saved customer for credit / pay-later sales.");
         }
 
         validateCartStock(request.getLines());
+        double lineDiscountTotal = sumLineDiscounts(request.getLines());
+        if (request.getDiscountAmount() < 0 || lineDiscountTotal < 0) {
+            throw new IllegalArgumentException("Discount cannot be negative.");
+        }
+        if (request.getDiscountAmount() > 0 || lineDiscountTotal > 0) {
+            cmart.security.ActionAcl.requireDiscountAllowed();
+        }
 
         String invoiceId = saleDao.allocateInvoiceNumber();
 
@@ -119,20 +128,16 @@ public class SaleService {
 
         for (CartItem line : request.getLines()) {
             CartItem toSave = copyWithInvoice(line, invoiceId);
+            Product product = productDao.findByBarcode(line.getBarcode());
+            if (product != null && (toSave.getUnitCost() == null || toSave.getUnitCost().trim().isEmpty()
+                    || "0".equals(toSave.getUnitCost().trim()))) {
+                toSave.setUnitCost(product.getCostPrice() == null ? "0" : product.getCostPrice());
+            }
             saleDao.insertCartItem(toSave);
         }
 
-        if (request.getDiscountAmount() < 0) {
-            throw new IllegalArgumentException("Discount cannot be negative.");
-        }
-        if (request.getDiscountAmount() > 0) {
-            cmart.security.ActionAcl.requireDiscountAllowed();
-        }
-        if (request.getDiscountAmount() > request.getBillTotal() + request.getDiscountAmount()) {
-            throw new IllegalArgumentException("Discount cannot exceed bill subtotal.");
-        }
-
-        double balance = Money.round(paid - billTotal);
+        String status = CreditRules.paymentStatus(billTotal, paid);
+        double balance = CreditRules.balanceForSale(billTotal, paid);
         double discount = Money.round(request.getDiscountAmount());
         double tax = Money.round(request.getTaxAmount());
         Sale sale = new Sale();
@@ -141,17 +146,24 @@ public class SaleService {
         sale.setCustomerName(request.getCustomerName());
         sale.setTotalQty(trimQty(request.getTotalQty()));
         sale.setTotalBill(Money.format(billTotal));
-        sale.setStatus(paymentStatus(billTotal, paid));
+        sale.setStatus(status);
         sale.setBalance(Money.format(balance));
         sale.setDiscountAmount(Money.format(discount));
         sale.setPayMethod(request.getPayMethod().name());
         sale.setTaxAmount(Money.format(tax));
+        sale.setPaidAmount(Money.format(paid));
+        sale.setCashier(SessionContext.currentUser() == null ? "" : SessionContext.currentUser().getUsername());
         saleDao.insertSale(sale);
 
-        if (request.getDiscountAmount() > 0) {
+        if (credit) {
+            customerDao.adjustCreditBalance(request.getCustomerId(), balance);
+        }
+
+        if (request.getDiscountAmount() > 0 || lineDiscountTotal > 0) {
             String by = SessionContext.currentUser() == null ? "" : SessionContext.currentUser().getUsername();
             new AuditService().record(AuditService.SALE_DISCOUNT, by,
-                    "Invoice " + invoiceId + " discount " + request.getDiscountAmount());
+                    "Invoice " + invoiceId + " billDisc=" + request.getDiscountAmount()
+                            + " lineDisc=" + lineDiscountTotal);
         }
 
         return invoiceId;
@@ -208,17 +220,30 @@ public class SaleService {
         item.setQty(source.getQty());
         item.setUnitPrice(source.getUnitPrice());
         item.setTotalPrice(source.getTotalPrice());
+        item.setLineDiscount(source.getLineDiscount());
+        item.setUnitCost(source.getUnitCost());
         return item;
     }
 
     public static String paymentStatus(double billTotal, double paid) {
-        if (paid <= 0.0) {
-            return "UnPaid";
+        return CreditRules.paymentStatus(billTotal, paid);
+    }
+
+    private static double sumLineDiscounts(List<CartItem> lines) {
+        double total = 0;
+        if (lines == null) {
+            return 0;
         }
-        if (billTotal > paid) {
-            return "Partial";
+        for (CartItem line : lines) {
+            if (line.getLineDiscount() == null || line.getLineDiscount().trim().isEmpty()) {
+                continue;
+            }
+            try {
+                total += Double.parseDouble(line.getLineDiscount().trim());
+            } catch (NumberFormatException ignored) {
+            }
         }
-        return "Paid";
+        return Money.round(total);
     }
 
     private static String trimQty(double value) {

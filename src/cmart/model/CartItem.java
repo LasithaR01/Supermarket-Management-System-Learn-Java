@@ -8,6 +8,9 @@ public class CartItem {
     private String qty;
     private String unitPrice;
     private String totalPrice;
+    private String lineDiscount;
+    private String unitCost;
+    private boolean taxable = true;
 
     public String getInvoiceId() { return invoiceId; }
     public void setInvoiceId(String invoiceId) { this.invoiceId = invoiceId; }
@@ -21,4 +24,10 @@ public class CartItem {
     public void setUnitPrice(String unitPrice) { this.unitPrice = unitPrice; }
     public String getTotalPrice() { return totalPrice; }
     public void setTotalPrice(String totalPrice) { this.totalPrice = totalPrice; }
+    public String getLineDiscount() { return lineDiscount; }
+    public void setLineDiscount(String lineDiscount) { this.lineDiscount = lineDiscount; }
+    public String getUnitCost() { return unitCost; }
+    public void setUnitCost(String unitCost) { this.unitCost = unitCost; }
+    public boolean isTaxable() { return taxable; }
+    public void setTaxable(boolean taxable) { this.taxable = taxable; }
 }

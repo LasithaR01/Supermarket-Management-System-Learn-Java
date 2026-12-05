@@ -11,7 +11,34 @@ import java.util.List;
 public class DashboardDao {
 
     public double todaySalesTotal() throws SQLException {
-        // Legacy schema has no sale date — use latest N paid sales as proxy "today activity"
+        String sql = "SELECT Total_Bill, Status FROM sales WHERE DATE(created_at) = CURDATE()";
+        Connection con = requireConnection();
+        PreparedStatement ps = null;
+        ResultSet rs = null;
+        double sum = 0;
+        try {
+            ps = con.prepareStatement(sql);
+            rs = ps.executeQuery();
+            while (rs.next()) {
+                String status = rs.getString("Status");
+                if ("Paid".equalsIgnoreCase(status) || "Partial".equalsIgnoreCase(status)
+                        || "UnPaid".equalsIgnoreCase(status)) {
+                    try {
+                        sum += Double.parseDouble(rs.getString("Total_Bill"));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+            return sum;
+        } catch (SQLException e) {
+            // Fallback if created_at missing on very old DB mid-migrate
+            return todaySalesTotalLegacy();
+        } finally {
+            DaoSupport.close(rs, ps, con);
+        }
+    }
+
+    private double todaySalesTotalLegacy() throws SQLException {
         String sql = "SELECT Total_Bill, Status FROM sales ORDER BY saleid DESC LIMIT 50";
         Connection con = requireConnection();
         PreparedStatement ps = null;

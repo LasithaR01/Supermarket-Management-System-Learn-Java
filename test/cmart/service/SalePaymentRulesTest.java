@@ -29,9 +29,10 @@ public class SalePaymentRulesTest {
     }
 
     @Test
-    public void underpayMustBeBlockedByPolicy() {
+    public void underpayIsCreditCandidate() {
         double paid = Money.round(44.0);
         double bill = Money.round(50.0);
-        assertTrue(paid < bill, "Checkout must reject paid < bill total");
+        assertTrue(paid < bill, "Paid < bill is a credit / pay-later sale");
+        assertEquals("Partial", SaleService.paymentStatus(bill, paid));
     }
 }
